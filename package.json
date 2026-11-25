@@ -1,0 +1,12 @@
+{
+  "name": "signaldesk",
+  "private": true,
+  "version": "3.1.0",
+  "description": "Signaldesk digital product studio with Canva Connect integration",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "dev": "vercel dev"
+  }
+}
