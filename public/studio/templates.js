@@ -54,8 +54,22 @@
     if (p) return [L.image(p.src, x, y, w, h, { iw: p.iw, ih: p.ih, radius: o.radius ?? Math.min(w, h) * 0.05, shape: o.shape, credit: p.credit, name: 'Photo' })];
     return art(ctx, x, y, w, h, o);
   }
-  function badgeIcon(ctx, name, x, y, size, style = 'soft') {
+  function badgeIcon(ctx, name, x, y, size, style = '3d') {
     const { pal } = ctx;
+    if (style === '3d') {
+      const dark = mix(pal.p, '#000000', 0.38);
+      return [
+        L.rect(x, y + size * 0.06, size, size, dark, { radius: size * 0.28, name: 'Icon tile depth', shadow: { blur: size * 0.3, y: size * 0.14, alpha: 0.32, color: pal.d } }),
+        L.rect(x, y, size, size, lin(150, mix(pal.p, '#ffffff', 0.28), mix(pal.p, '#000000', 0.1)), { radius: size * 0.28, name: 'Icon tile' }),
+        L.rect(x + size * 0.14, y + size * 0.06, size * 0.72, size * 0.16, '#ffffff', { radius: size * 0.08, opacity: 0.2, name: 'Gloss' }),
+        ...S.iconLayers3d(name, x + size * 0.2, y + size * 0.17, size * 0.6, { main: '#ffffff', tint: pal.s, accent: pal.a, cut: pal.p, depth: mix(pal.p, '#000000', 0.45) }, 'Icon'),
+      ];
+    }
+    if (style === 'clay') return [
+      L.rect(x, y, size, size, lin(160, mix(pal.s, '#ffffff', 0.55), pal.s), { radius: size * 0.34, name: 'Clay tile', shadow: { blur: size * 0.35, y: size * 0.16, alpha: 0.22, color: pal.p } }),
+      L.ellipse(x + size * 0.18, y + size * 0.08, size * 0.5, size * 0.16, '#ffffff', { opacity: 0.55, name: 'Soft light' }),
+      ...S.iconLayers3d(name, x + size * 0.2, y + size * 0.18, size * 0.6, { main: pal.p, accent: pal.a, cut: pal.s, depth: mix(pal.p, '#000000', 0.3) }, 'Icon'),
+    ];
     if (style === 'solid') return [L.rect(x, y, size, size, pal.p, { radius: size * 0.28, name: 'Icon tile' }), ...iconLayers(name, x + size * 0.2, y + size * 0.2, size * 0.6, { main: '#ffffff', accent: pal.a, cut: pal.p }, 'Icon')];
     if (style === 'circle') return [L.circle(x + size / 2, y + size / 2, size / 2, pal.d, { name: 'Icon badge' }), ...iconLayers(name, x + size * 0.22, y + size * 0.22, size * 0.56, { main: pal.s, accent: pal.a, cut: pal.d }, 'Icon')];
     if (style === 'plain') return iconLayers(name, x, y, size, { main: pal.p, accent: pal.a, cut: pal.l }, 'Icon');
@@ -141,7 +155,7 @@
             const y = top + i * (rowH + 16), s = rowH * 0.62;
             return [
               L.rect(m, y, W - 2 * m, rowH, '#ffffff', { radius: 24, name: 'Card', shadow: { blur: 30, y: 10, alpha: 0.08, color: pal.d } }),
-              ...badgeIcon(ctx, names[i], m + rowH * 0.19, y + rowH * 0.19, s, 'solid'),
+              ...badgeIcon(ctx, names[i], m + rowH * 0.19, y + rowH * 0.19, s, '3d'),
               L.text(e.title, m + rowH * 0.19 + s + 26, y + rowH * 0.18, W - 2 * m - s - rowH * 0.5, rowH * 0.3, { font: ctx.f.h, weight: ctx.f.hw, size: Math.round(rowH * 0.2), color: pal.d, name: 'Feature title' }),
               Bd(ctx, e.detail, m + rowH * 0.19 + s + 26, y + rowH * 0.5, W - 2 * m - s - rowH * 0.6, rowH * 0.38, { size: Math.round(rowH * 0.13) }),
             ];
@@ -358,16 +372,16 @@
         ...ctx.entries.slice(0, 4).concat([{ title: 'Contact — ' + (c.email || 'hello@example.com') }]).slice(0, 5).flatMap((e, i) => {
           const y = 900 + i * 170;
           return [L.rect(140, y, 800, 130, grad || bold ? '#ffffff' : pal.d, { radius: 65, name: 'Link button', shadow: { blur: 30, y: 10, alpha: 0.12 } }),
-            ...badgeIcon(ctx, icons[i % icons.length], 170, y + 25, 80, 'solid'),
+            ...badgeIcon(ctx, icons[i % icons.length], 170, y + 25, 80, '3d'),
             L.text(e.title, 280, y + 42, 620, 50, { font: f.b, weight: 700, size: 36, color: grad || bold ? pal.d : '#ffffff', name: 'Link label' })];
         })], 'Link-in-bio') },
     ];
   }
 
   // ---------- ICON PACK ----------
-  const ICON_VARIANTS = ['Soft tiles', 'Solid tiles', 'Badges', 'Plain glyphs'];
+  const ICON_VARIANTS = ['3D glossy', '3D clay', 'Soft tiles', 'Solid tiles', 'Badges', 'Plain glyphs'];
   function icons(ctx) {
-    const { pal, c, v } = ctx, style = ['soft', 'solid', 'circle', 'plain'][v % 4], names = distinctIcons(ctx, 12);
+    const { pal, c, v } = ctx, style = ['3d', 'clay', 'soft', 'solid', 'circle', 'plain'][v % 6], names = distinctIcons(ctx, 12);
     const sheet = doc(1600, 1120, pal.l, [
       label(ctx, `${c.brand} — icon set`, 80, 60, 1000, { size: 26 }),
       Hd(ctx, `${names.length} editable icons`, 80, 100, 1200, 90, { size: 64 }),
@@ -415,7 +429,7 @@
     ctx.entries.slice(0, 3).forEach((e, i) => {
       const x = 80 + i * 436;
       L2.push(L.rect(x, y + 170, 410, 300, soft, { radius: 28, name: 'Feature card', shadow: dark ? undefined : { blur: 40, y: 14, alpha: 0.08, color: pal.d } }),
-        ...badgeIcon(ctx, names[i], x + 36, y + 206, 76, 'solid'),
+        ...badgeIcon(ctx, names[i], x + 36, y + 206, 76, '3d'),
         L.text(e.title, x + 36, y + 310, 340, 40, { font: f.h, weight: f.hw, size: 28, color: ink, name: 'Feature title' }),
         Bd(ctx, e.detail, x + 36, y + 360, 340, 90, { size: 19, color: muted }));
     });
@@ -550,7 +564,8 @@
       place(post.layers, { x: 0, y: 0, w: 1080, h: 1350 }, { x: 413, y: 280, w: 374, h: 468 }),
       L.rect(540, 140, 120, 26, '#111111', { radius: 13, name: 'Notch' }),
     ], 'Phone mockup');
-    return [{ key: 'mockup-frame', label: 'Framed poster', doc: frame }, { key: 'mockup-phone', label: 'Phone screen', doc: phone }];
+    const list = [{ key: 'mockup-frame', label: 'Framed poster', doc: frame }, { key: 'mockup-phone', label: 'Phone screen', doc: phone }];
+    return ctx.v % 2 ? list.reverse() : list;
   }
 
   // ---------- registry ----------

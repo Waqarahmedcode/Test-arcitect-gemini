@@ -225,6 +225,23 @@
     return out;
   }
 
+  // 3D version: an extruded depth copy underneath and gradient-lit faces on top
+  function iconLayers3d(name, x, y, size, colors, label = name) {
+    const d = Math.max(1, size * 0.05), cut = colors.cut;
+    const depth = iconLayers(name, x, y + d, size, { main: colors.depth || mix(colors.main, '#000000', 0.35), accent: mix(colors.accent, '#000000', 0.35), cut: '__cut' }, label + ' depth')
+      .filter((l) => l.fill !== '__cut' && l.stroke !== '__cut');
+    const face = iconLayers(name, x, y, size, { main: '__m', accent: '__a', cut }, label).map((l) => {
+      const lit = (c, k) => lin(150, mix(c, '#ffffff', k), c);
+      if (l.fill === '__m') l.fill = lit(colors.main, colors.main.toLowerCase() === '#ffffff' ? 0 : 0.42);
+      if (l.fill === '__a') l.fill = lit(colors.accent, 0.4);
+      if (l.stroke === '__m') l.stroke = colors.main;
+      if (l.stroke === '__a') l.stroke = colors.accent;
+      if (colors.main.toLowerCase() === '#ffffff' && l.fill && l.fill.stops) l.fill = lin(160, '#ffffff', mix('#ffffff', colors.tint || '#dddddd', 0.35));
+      return l;
+    });
+    return [...depth, ...face];
+  }
+
   // ---------- text measuring & wrapping ----------
   let measureCtx = null;
   function measure(text, l) {
@@ -267,13 +284,14 @@
     return `<linearGradient id="${id}" x1="${round(0.5 - dx, 4)}" y1="${round(0.5 - dy, 4)}" x2="${round(0.5 + dx, 4)}" y2="${round(0.5 + dy, 4)}">${g.stops
       .map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>`;
   }
+  let svgCount = 0;
   function svg(doc, opts = {}) {
-    const defs = [], body = [];
+    const defs = [], body = [], uid = `sd${(svgCount++).toString(36)}`;
     let gi = 0;
     const paint = (f, box) => {
       if (!f) return 'none';
       if (typeof f === 'string') return f;
-      const id = `g${gi++}`;
+      const id = `${uid}g${gi++}`;
       defs.push(gradDef(id, f, box));
       return `url(#${id})`;
     };
@@ -287,7 +305,7 @@
         opts.ids ? `data-id="${l.id}"` : '',
       ];
       if (l.shadow) {
-        const id = `s${gi++}`;
+        const id = `${uid}s${gi++}`;
         defs.push(`<filter id="${id}" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="${l.shadow.y || 0}" stdDeviation="${(l.shadow.blur || 0) / 2}" flood-color="${l.shadow.color || '#000'}" flood-opacity="${l.shadow.alpha ?? 0.25}"/></filter>`);
         common.push(`filter="url(#${id})"`);
       }
@@ -302,7 +320,7 @@
       else if (l.type === 'line')
         body.push(`<line ${attrs} x1="${round(l.x)}" y1="${round(l.y)}" x2="${round(l.x + l.w)}" y2="${round(l.y + l.h)}" stroke="${l.stroke}" stroke-width="${round(l.sw || 2)}" stroke-linecap="round"/>`);
       else if (l.type === 'image') {
-        const cid = `c${gi++}`;
+        const cid = `${uid}c${gi++}`;
         const r = l.shape === 'ellipse' ? `<ellipse cx="${round(cx)}" cy="${round(cy)}" rx="${round(l.w / 2)}" ry="${round(l.h / 2)}"/>`
           : `<rect x="${round(l.x)}" y="${round(l.y)}" width="${round(l.w)}" height="${round(l.h)}" rx="${round(l.radius || 0)}"/>`;
         defs.push(`<clipPath id="${cid}">${r}</clipPath>`);
@@ -436,6 +454,6 @@
   root.Studio = Object.assign(root.Studio || {}, {
     clamp, round, escXml, hash, rng, lid, isHex, mix, contrast, readableOn, luminance, lin, hexToRgb,
     PALETTES, palette, FONT_PAIRS, STYLE_FONTS, SCRIPT_FONT, FONT_FAMILIES, GOOGLE_FONTS_URL, fonts,
-    ICONS, ICON_NAMES, iconFor, iconLayers, measure, wrap, fit, svg, toCanvas, png, ensureFonts, loadFonts, L, place, initials,
+    ICONS, ICON_NAMES, iconFor, iconLayers, iconLayers3d, measure, wrap, fit, svg, toCanvas, png, ensureFonts, loadFonts, L, place, initials,
   });
 })(typeof window !== 'undefined' ? window : globalThis);

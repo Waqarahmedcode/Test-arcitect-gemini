@@ -40,13 +40,29 @@ keyword-matched icons (e.g. "coffee" → cup).
   T-shirt / icon concepts) and a marketplace listing (title ≤140 chars, 13 tags, description).
 - **ZIP** — SVG, high-res PNG, Canva PPTX per design, `PROMPTS.md`, README and editable source.
 
+## Creative ideas, 3D icons and multi-page sites
+
+- **Visual brief** is auto-filled with a high-end direction (12 directions: glossy 3D, soft clay 3D,
+  luxury editorial, cinematic night, isometric 3D world…) including lighting, camera, composition,
+  palette and 8K quality notes. **✦ New design idea** changes the direction, brief, palette, fonts and
+  layout in one click; **↻ New copy** rewrites headline, description, CTA and feature blocks;
+  **✕ Clear** lets you write your own. The brief feeds ✦ Prompts & listing.
+- **3D icons**: every icon can render with an extruded depth layer, gradient-lit faces and glossy or
+  clay tiles — still separate, editable shapes (also in PPTX/Canva).
+- **Websites** (business, portfolio, landing) are three linked pages — Home, About us, Contact us.
+  In the preview, menu links switch pages; **✎ Edit** makes text editable and photos replaceable inside
+  the page; edits are saved and included in the ZIP. **Open full page ↗** opens a full-size preview.
+- **Templates** shows live presets in different layouts, directions and palettes; **↻ Shuffle gallery**.
+
 ## Bringing Canva edits back (Return navigation)
 
 Canva's Export/Share menus can't contain a third-party "send to Signaldesk" option. Instead, Signaldesk
 uses Canva's **Return navigation**: every "Open in Canva" link carries the product ID
 (`correlation_state`), Canva shows a **Return to Signaldesk** button in the editor, and
 `/api/canva/return` verifies Canva's signed `correlation_jwt` (public keys from `/v1/connect/keys`)
-before opening the Library and exporting the edited design (PNG, JPG or PDF).
+then exports the design as PPTX (`/api/canva/pull`) and reads it back into Signaldesk layers
+(`public/studio/pptx-import.js`), so the Canva edits stay editable in the app. PNG/JPG/PDF exports are
+still available from the Library.
 
 Enable it once in the Developer Portal: your integration → **Return navigation** → turn on and set the
 return URL to `https://<your-project>.vercel.app/api/canva/return`.

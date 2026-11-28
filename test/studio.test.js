@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { inflateRawSync } from 'node:zlib';
 
-for (const f of ['core', 'templates', 'pptx', 'prompts', 'html']) vm.runInThisContext(fs.readFileSync(new URL(`../public/studio/${f}.js`, import.meta.url), 'utf8'), { filename: f });
+for (const f of ['core', 'templates', 'pptx', 'prompts', 'html', 'ideas']) vm.runInThisContext(fs.readFileSync(new URL(`../public/studio/${f}.js`, import.meta.url), 'utf8'), { filename: f });
 const S = globalThis.Studio;
 const base = { brand: 'Brew & Co', headline: 'Coffee worth waking up for', description: 'Small-batch roasts delivered fresh.', cta: 'Shop beans', audience: 'Coffee lovers',
   email: 'hello@brew.example', scheme: 2, style: 'Editorial', entries: [{ title: 'Fresh beans', detail: 'Roasted weekly.' }, { title: 'Free delivery', detail: 'On every order.' }, { title: 'Expert support', detail: 'Brewing guides.' }] };
@@ -70,7 +70,7 @@ test('PPTX keeps every layer as a separate native element', () => {
 });
 
 test('landing HTML has the essential sections and prompts include a listing', () => {
-  const html = S.landingHtml({ ...base, category: 'landing' });
+  const html = S.sitePages({ ...base, category: 'landing' }).map((p) => p.html).join('');
   for (const id of ['features', 'about', 'pricing', 'faq', 'contact']) assert.match(html, new RegExp(`id="${id}"`));
   assert.match(html, /mailto:hello@brew\.example/);
   const p = S.prompts({ ...base, category: 'tshirt' });
@@ -78,4 +78,46 @@ test('landing HTML has the essential sections and prompts include a listing', ()
   const l = S.listing({ ...base, category: 'social' });
   assert.ok(l.title.length <= 140);
   assert.ok(l.tags.length <= 13 && l.tags.every((t) => t.length <= 20));
+});
+
+test('new design ideas change direction, brief, palette and layout every click', () => {
+  for (const f of ['ideas']) vm.runInThisContext(fs.readFileSync(new URL(`../public/studio/${f}.js`, import.meta.url), 'utf8'), { filename: f });
+  let c = { ...base, category: 'social', variant: 0 };
+  const seen = new Set();
+  for (let i = 0; i < 6; i++) {
+    const n = S.newIdea(c);
+    assert.notEqual(n.prompt, c.prompt);
+    assert.notEqual(n.variant, c.variant, 'layout changes on every click');
+    assert.match(n.prompt, /^Visual direction: /);
+    assert.match(n.prompt, /8K/);
+    seen.add(n.direction);
+    c = n;
+  }
+  assert.ok(seen.size >= 4, 'several different directions');
+  const copy = S.newCopy(c);
+  assert.notEqual(copy.headline, c.headline);
+  assert.equal(copy.entries.length, 3);
+});
+
+test('websites have linked Home, About and Contact pages', () => {
+  const pages = S.sitePages({ ...base, category: 'business' });
+  assert.deepEqual(pages.map((p) => p.file), ['index.html', 'about.html', 'contact.html']);
+  for (const p of pages) {
+    assert.match(p.html, /href="about\.html"/);
+    assert.match(p.html, /href="contact\.html"/);
+    assert.doesNotMatch(p.html, /sd-preview/, 'preview script is never in downloaded files');
+  }
+  assert.match(pages[1].html, /Our values/);
+  assert.match(pages[2].html, /<form/);
+  assert.match(S.previewScript(true), /contenteditable/);
+});
+
+test('3D icons add an extruded depth layer under gradient faces', () => {
+  const flat = S.iconLayers('cup', 0, 0, 100, { main: '#123456', accent: '#ff0000', cut: '#ffffff' });
+  const d3 = S.iconLayers3d('cup', 0, 0, 100, { main: '#123456', accent: '#ff0000', cut: '#ffffff' });
+  assert.ok(d3.length > flat.length);
+  assert.ok(d3.some((l) => l.fill && l.fill.type === 'linear'), 'gradient-lit faces');
+  const ids = S.svg({ w: 10, h: 10, bg: null, layers: d3 }).match(/id="([^"]+)"/g);
+  const ids2 = S.svg({ w: 10, h: 10, bg: null, layers: d3 }).match(/id="([^"]+)"/g);
+  assert.notDeepEqual(ids, ids2, 'gradient ids are unique per rendered design');
 });

@@ -285,3 +285,20 @@ test('import rejects non-PPTX bodies and failed jobs', async () => {
   assert.equal(res.status, 502);
   assert.equal((await res.json()).error.code, 'invalid_file');
 });
+
+const pull = await import('../api/canva/pull.js');
+test('pull exports the design as PPTX and returns the file', async () => {
+  on('POST', '/exports', (c) => {
+    assert.deepEqual(JSON.parse(c.body), { design_id: 'DES9', format: { type: 'pptx' } });
+    return [200, { job: { id: 'ex9', status: 'success', urls: ['https://export-download.canva.com/x.pptx'] } }];
+  });
+  routes.push({ match: (c) => c.url === 'https://export-download.canva.com/x.pptx', reply: () => [200, { fake: 'pptx' }] });
+  const res = await pull.POST(req('/api/canva/pull', { method: 'POST', cookie: sessionCookies(), body: JSON.stringify({ designId: 'DES9' }) }));
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+  assert.deepEqual(JSON.parse(Buffer.from(await res.arrayBuffer()).toString()), { fake: 'pptx' });
+});
+test('pull validates the design id', async () => {
+  const res = await pull.POST(req('/api/canva/pull', { method: 'POST', cookie: sessionCookies(), body: JSON.stringify({ designId: '../x' }) }));
+  assert.equal(res.status, 400);
+});
