@@ -408,12 +408,20 @@
   let fontsReady = null;
   function loadFonts() {
     if (typeof document === 'undefined' || !document.fonts) return Promise.resolve();
-    if (!document.querySelector('link[data-studio-fonts]')) {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet'; link.href = GOOGLE_FONTS_URL; link.dataset.studioFonts = '1';
-      document.head.append(link);
-    }
-    fontsReady = fontsReady || Promise.all(FONT_FAMILIES.flatMap((f) => [400, 700].map((w) => document.fonts.load(`${w} 40px "${f}"`).catch(() => {}))));
+    if (fontsReady) return fontsReady;
+    let link = document.querySelector('link[data-studio-fonts]');
+    const sheetReady = new Promise((ok) => {
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = 'stylesheet'; link.href = GOOGLE_FONTS_URL; link.dataset.studioFonts = '1';
+        document.head.append(link);
+      } else if (link.sheet) return ok();
+      link.addEventListener('load', ok, { once: true });
+      link.addEventListener('error', ok, { once: true });
+      setTimeout(ok, 8000);
+    });
+    // Ask for the faces only after their @font-face rules exist, otherwise the browser reports them "ready" without loading
+    fontsReady = sheetReady.then(() => Promise.all(FONT_FAMILIES.flatMap((f) => [400, 700].map((w) => document.fonts.load(`${w} 40px "${f}"`).catch(() => {}))))).then(() => document.fonts.ready);
     return fontsReady;
   }
   function hexA(h, a) { const [r, g, b] = hexToRgb(h); return `rgba(${r},${g},${b},${a})`; }
@@ -451,7 +459,25 @@
     return (words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] || 'S').slice(0, 2)).toUpperCase();
   };
 
+  // Re-map a design from one palette to another (whole-design palette change).
+  // Each colour moves with its nearest palette role, keeping tints and shades.
+  function recolor(doc, from, to) {
+    const roles = ['p', 's', 'a', 'd', 'l'].filter((k) => isHex(from[k]) && isHex(to[k]));
+    const dist = (x, y) => { const a = hexToRgb(x), b = hexToRgb(y); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); };
+    const map = (c) => {
+      if (!isHex(c)) return c;
+      let best = null, bd = Infinity;
+      for (const k of roles) { const d = dist(c, from[k]); if (d < bd) { bd = d; best = k; } }
+      if (!best || bd > 120) return c;
+      const [r, g, b] = hexToRgb(c), [fr, fg, fb] = hexToRgb(from[best]), [tr, tg, tb] = hexToRgb(to[best]);
+      return rgbToHex(tr + (r - fr), tg + (g - fg), tb + (b - fb));
+    };
+    const paint = (f) => (f && f.stops ? { ...f, stops: f.stops.map(([o, c]) => [o, map(c)]) } : map(f));
+    return { ...doc, bg: paint(doc.bg), layers: doc.layers.map((l) => ({ ...l, fill: l.fill === undefined ? undefined : paint(l.fill), stroke: l.stroke && map(l.stroke), color: l.color && map(l.color) })) };
+  }
+
   root.Studio = Object.assign(root.Studio || {}, {
+    recolor,
     clamp, round, escXml, hash, rng, lid, isHex, mix, contrast, readableOn, luminance, lin, hexToRgb,
     PALETTES, palette, FONT_PAIRS, STYLE_FONTS, SCRIPT_FONT, FONT_FAMILIES, GOOGLE_FONTS_URL, fonts,
     ICONS, ICON_NAMES, iconFor, iconLayers, iconLayers3d, measure, wrap, fit, svg, toCanvas, png, ensureFonts, loadFonts, L, place, initials,

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { inflateRawSync } from 'node:zlib';
 
-for (const f of ['core', 'templates', 'pptx', 'prompts', 'html', 'ideas']) vm.runInThisContext(fs.readFileSync(new URL(`../public/studio/${f}.js`, import.meta.url), 'utf8'), { filename: f });
+for (const f of ['core', 'templates', 'apparel', 'planner', 'pptx', 'prompts', 'html', 'ideas']) vm.runInThisContext(fs.readFileSync(new URL(`../public/studio/${f}.js`, import.meta.url), 'utf8'), { filename: f });
 const S = globalThis.Studio;
 const base = { brand: 'Brew & Co', headline: 'Coffee worth waking up for', description: 'Small-batch roasts delivered fresh.', cta: 'Shop beans', audience: 'Coffee lovers',
   email: 'hello@brew.example', scheme: 2, style: 'Editorial', entries: [{ title: 'Fresh beans', detail: 'Roasted weekly.' }, { title: 'Free delivery', detail: 'On every order.' }, { title: 'Expert support', detail: 'Brewing guides.' }] };
@@ -120,4 +120,47 @@ test('3D icons add an extruded depth layer under gradient faces', () => {
   const ids = S.svg({ w: 10, h: 10, bg: null, layers: d3 }).match(/id="([^"]+)"/g);
   const ids2 = S.svg({ w: 10, h: 10, bg: null, layers: d3 }).match(/id="([^"]+)"/g);
   assert.notDeepEqual(ids, ids2, 'gradient ids are unique per rendered design');
+});
+
+test('illustrated quote variants differ in artwork, typography and layout', () => {
+  const sig = (v) => { const d = S.designs({ ...base, category: 'quote', variant: v, headline: 'Adventure awaits' })[0].doc; return [d.layers.length, [...new Set(d.layers.filter((l) => l.type === 'text').map((l) => l.font))].join('+'), d.layers.map((l) => l.type[0]).join('').slice(0, 12)].join('|'); };
+  const sigs = S.templates.quote.variants.map((_, v) => sig(v));
+  assert.equal(new Set(sigs).size, sigs.length, 'every variant is visibly different');
+  const q = S.designs({ ...base, category: 'quote', variant: 0 });
+  assert.deepEqual(q.map((d) => d.key), ['quote-print', 'quote-print-dark', 'quote-poster', 'quote-post']);
+  assert.equal(q[0].doc.bg, null, 'print file is transparent');
+  assert.ok(q[0].doc.layers.filter((l) => l.type === 'poly').length > 10, 'vector illustration made of editable shapes');
+  assert.ok(Object.keys(S.QUOTES).length >= 8, 'broad quote niches');
+});
+
+test('logo kit includes wordmark, lettermark and monogram styles; T-shirts include retro gym', () => {
+  for (const name of ['Monogram', 'Wordmark', 'Lettermark', 'Script wordmark']) assert.ok(S.variants('logo').includes(name), name);
+  assert.ok(S.variants('tshirt').includes('Retro gym'));
+  const gym = S.designs({ ...base, category: 'tshirt', variant: S.variants('tshirt').indexOf('Retro gym') })[0].doc;
+  assert.ok(gym.layers.some((l) => l.name === 'Gym name'));
+});
+
+test('planners are layered pages in Letter and A4', () => {
+  for (let v = 0; v < 4; v++) {
+    const ds = S.designs({ ...base, category: 'planner', variant: v });
+    assert.deepEqual(ds.map((d) => [d.doc.w, d.doc.h]), [[1275, 1650], [1240, 1754]]);
+    assert.ok(ds[0].doc.layers.length > 40);
+  }
+});
+
+test('whole-design palette change keeps tints and leaves unrelated colours alone', () => {
+  const from = S.PALETTES[0], to = S.PALETTES[7];
+  const doc = { w: 10, h: 10, bg: from.l, layers: [{ id: 'a', type: 'rect', fill: from.p }, { id: 'b', type: 'text', color: from.d }, { id: 'c', type: 'rect', fill: '#ff00ff' }] };
+  const out = S.recolor(doc, from, to);
+  assert.equal(out.layers[0].fill, to.p);
+  assert.equal(out.layers[1].color, to.d);
+  assert.equal(out.layers[2].fill, '#ff00ff');
+  assert.equal(out.bg, to.l);
+});
+
+test('catalog labels include platform, format, sizes with aspect ratio and included files', () => {
+  const info = S.catalogInfo({ ...base, category: 'quote' });
+  assert.match(info.platforms, /Etsy/);
+  assert.ok(info.sizes.some((s) => s.includes('1500×1800 (5:6)')));
+  assert.ok(info.files.includes('Print file (light shirts)'));
 });

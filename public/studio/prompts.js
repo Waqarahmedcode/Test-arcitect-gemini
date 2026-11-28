@@ -7,6 +7,7 @@
   const S = root.Studio;
   const KIND = {
     social: 'social media template kit (square post, story, portrait carousel and link banner)',
+    quote: 'illustrated quote design (print files, wall art poster and social post)',
     canva: 'editable poster and square social template',
     logo: 'logo and brand identity kit (primary, reversed, horizontal lockup, icon mark, brand sheet)',
     tshirt: 'T-shirt graphic for print-on-demand (transparent print file plus mockups)',
@@ -23,6 +24,33 @@
   };
   const PLATFORM = { social: 'Etsy, Creative Market', canva: 'Etsy, Creative Fabrica', logo: 'Etsy, Creative Market', tshirt: 'Redbubble, Etsy, Merch by Amazon', profile: 'Etsy, Gumroad',
     icons: 'Creative Market, Envato Elements', landing: 'Gumroad, Envato Market', business: 'Gumroad, Envato Market', portfolio: 'Gumroad, Envato Market', invitation: 'Etsy', mockup: 'Creative Market' };
+
+  // Catalog labels: where it sells, what format it is and what the buyer receives
+  const CATALOG = {
+    quote: { platforms: 'Etsy · Redbubble · Merch by Amazon · Printful', format: 'Print-ready PNG + editable SVG/PPTX' },
+    tshirt: { platforms: 'Redbubble · Merch by Amazon · Printful · Etsy', format: 'Transparent PNG 4500×5400 + editable source' },
+    logo: { platforms: 'Etsy · Creative Market · Fiverr delivery', format: 'Editable logo kit (SVG, PNG, PPTX)' },
+    social: { platforms: 'Instagram · Facebook · Pinterest · Etsy', format: 'Canva-editable social templates' },
+    canva: { platforms: 'Etsy · Creative Fabrica', format: 'Canva-editable poster template' },
+    profile: { platforms: 'LinkedIn · YouTube · Instagram', format: 'Profile & banner kit' },
+    icons: { platforms: 'Creative Market · Envato Elements', format: '3D icon set (SVG, PNG, PPTX)' },
+    landing: { platforms: 'Gumroad · Envato Market', format: '3-page HTML site + layered layout' },
+    business: { platforms: 'Gumroad · Envato Market · client work', format: '3-page HTML site with products & prices' },
+    portfolio: { platforms: 'Gumroad · Envato Market', format: '3-page HTML portfolio' },
+    invitation: { platforms: 'Etsy', format: 'Printable + story invitation' },
+    mockup: { platforms: 'Creative Market', format: 'Mockup scenes' },
+    planner: { platforms: 'Etsy · Gumroad', format: 'Printable planner pages (PDF-ready PNG)' },
+  };
+  const ratio = (w, h) => { const g = (a, b) => (b ? g(b, a % b) : a), d = g(Math.round(w), Math.round(h)); const r = `${Math.round(w / d)}:${Math.round(h / d)}`; return r.length > 7 ? `${(w / h).toFixed(2)}:1` : r; };
+  function catalogInfo(c) {
+    const info = CATALOG[c.category] || { platforms: 'Etsy · Gumroad', format: 'Digital download' };
+    const ds = S.designs(c).filter((d) => !d.folder);
+    const sizes = [...new Set(ds.map((d) => `${d.doc.w}×${d.doc.h} (${ratio(d.doc.w, d.doc.h)})`))];
+    const files = ds.map((d) => d.label);
+    return { ...info, sizes, files };
+  }
+  S.CATALOG = CATALOG;
+  S.catalogInfo = catalogInfo;
 
   function prompts(c) {
     const pal = S.palette(c), f = S.fonts(c, S.rng(`${c.brand}|fonts|${c.seed || 0}|${c.variant || 0}`));

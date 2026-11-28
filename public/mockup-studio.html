@@ -1,78 +1,337 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mockup Studio · Signaldesk</title><style>body{margin:2rem auto;padding:0 1rem;max-width:60rem;font:16px system-ui;color:#172621;background:#f6f5f0}a{color:#17614c}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:2rem}label{display:block;margin:.8rem 0}input,select,button{max-width:100%;font:inherit}canvas{display:block;width:100%;height:auto;border-radius:12px;background:#e3e4df}button{padding:.6rem 1rem}</style>
-<a href="/">← Signaldesk</a><h1>Mockup Studio</h1><main><section>
-<label>Front garment photo <input id="front" type="file" accept="image/png,image/jpeg,image/webp"></label>
-<label>Back garment photo <input id="back" type="file" accept="image/png,image/jpeg,image/webp"></label>
-<label>Artwork <input id="art" type="file" accept="image/png,image/svg+xml,image/webp"></label>
-<label>View <select id="side"><option value="front">Front</option><option value="back">Back</option></select></label>
-<label>Print width <input id="size" type="range" min="5" max="65" value="32"></label>
-<label>Horizontal position <input id="x" type="range" min="10" max="90" value="50"></label>
-<label>Vertical position <input id="y" type="range" min="10" max="90" value="43"></label>
-<button id="download" disabled>Download PNG</button><p id="status" role="status"></p></section>
-<canvas id="preview" width="768" height="900" aria-label="Garment mockup preview"></canvas></main>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup Studio · Signaldesk</title>
+<style>
+:root{--canvas:#f7f5f2;--surface:#fff;--ink:#18181b;--muted:#62626b;--line:#e9e6e0;--accent:#087c65;--mint:#6ee7c7}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% 0,#e9f3ec 0,transparent 38%),var(--canvas);color:var(--ink);font:15px/1.5 Inter,'Segoe UI',system-ui,sans-serif}
+a{color:var(--accent)}.wrap{max-width:1240px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}h1{margin:4px 0 0;font-size:clamp(1.8rem,4vw,2.6rem);letter-spacing:-.03em}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 1px 2px #27251a09,0 9px 24px #493d2810}
+.panel{display:grid;gap:14px}.group{display:grid;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}.group:last-child{border:0;padding:0}
+.group h2{font-size:13px;margin:0;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+label{display:grid;gap:4px;font-size:13px;font-weight:600}select,input[type=file],input[type=text]{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;width:100%}
+input[type=range]{width:100%}input[type=color]{width:44px;height:34px;border:1px solid var(--line);border-radius:8px;padding:2px;background:#fff}
+.seg{display:grid;grid-auto-flow:column;gap:6px}.seg button,button{font:inherit;font-weight:650;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;cursor:pointer;min-height:38px}
+.seg button[aria-pressed=true]{background:#e2f7ef;border-color:#7ad3b9}button.primary{background:linear-gradient(145deg,#a0f5db,#64d8b8);border-color:#65c8ae;color:#123d32}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #159c85;outline-offset:2px}button:disabled{opacity:.5;cursor:not-allowed}
+.swatches{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.swatches button{width:30px;height:30px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.swatches button[aria-pressed=true]{box-shadow:0 0 0 2px var(--accent)}
+.stage{display:grid;gap:14px}.views{display:grid;grid-template-columns:1fr 1fr;gap:14px}.view{position:relative}.view canvas{width:100%;height:auto;display:block;border-radius:16px;background:#eceae5}
+.view .tag{position:absolute;top:10px;left:10px;background:#fff;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;box-shadow:0 2px 8px #0001}
+.view.active canvas{outline:3px solid var(--mint);outline-offset:2px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.small{font-size:12.5px;color:var(--muted)}
+.status{min-height:1.4em}.art-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px}.art-list button{padding:4px;border-radius:12px;min-height:0;display:grid;gap:2px;font-size:10px;font-weight:600}
+.art-list button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px #7ad3b9}.art-list img{width:100%;aspect-ratio:1;object-fit:contain;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 50%/12px 12px;border-radius:8px}
+@media (max-width:900px){.layout{grid-template-columns:1fr}.views{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><div><a href="index.html">← Signaldesk</a><div class="eyebrow" style="margin-top:8px">Optional · Creative studio</div><h1>Mockup Studio</h1></div>
+    <div class="row"><button class="primary" id="dlFront">↓ Front PNG</button><button class="primary" id="dlBack">↓ Back PNG</button><button id="saveBundle">Add both to product bundle</button></div></header>
+  <div class="layout">
+    <section class="card panel" aria-label="Mockup settings">
+      <div class="group"><h2>Garment</h2>
+        <div class="seg" role="group" aria-label="Garment type"><button data-garment="tshirt" aria-pressed="true">T-shirt</button><button data-garment="hoodie" aria-pressed="false">Hoodie</button></div>
+        <label>Garment colour <span class="swatches" id="garmentSwatches"></span></label>
+        <label>Background <select id="bg"><option value="studio">Studio grey</option><option value="white">White</option><option value="transparent">Transparent</option></select></label>
+      </div>
+      <div class="group"><h2>Editing side</h2>
+        <div class="seg" role="group" aria-label="Side"><button data-side="front" aria-pressed="true">Front</button><button data-side="back" aria-pressed="false">Back</button></div>
+        <p class="small">Each side keeps its own artwork, print colour, size and placement.</p>
+      </div>
+      <div class="group"><h2>Artwork for this side</h2>
+        <div class="art-list" id="artList"></div>
+        <label>Or upload transparent artwork <input type="file" id="artUpload" accept="image/png,image/svg+xml,image/webp"></label>
+        <label class="row" style="grid-auto-flow:column;justify-content:start"><input type="checkbox" id="noArt"> No print on this side</label>
+      </div>
+      <div class="group"><h2>Print</h2>
+        <label>Print colour <span class="row"><select id="printMode"><option value="original">Original colours</option><option value="tint">One colour</option></select><input type="color" id="printColor" value="#ffffff" aria-label="Print colour"></span></label>
+        <label>Placement <select id="placement"><option value="center">Centre</option><option value="leftchest">Left chest</option><option value="full">Full print</option><option value="upper">Upper / yoke</option></select></label>
+        <label>Size <input type="range" id="size" min="10" max="100" value="62"></label>
+        <label>Horizontal position <input type="range" id="px" min="-30" max="30" value="0"></label>
+        <label>Vertical position <input type="range" id="py" min="-30" max="30" value="0"></label>
+        <label>Fabric realism <input type="range" id="realism" min="0" max="100" value="70"></label>
+      </div>
+      <div class="group"><h2>Your own garment photo (optional)</h2>
+        <label>Photo for this side <input type="file" id="photo" accept="image/png,image/jpeg,image/webp"></label>
+        <button id="clearPhoto">Use built-in garment</button>
+      </div>
+      <p class="status small" id="status" role="status"></p>
+    </section>
+    <section class="stage">
+      <div class="views">
+        <div class="view active" data-view="front"><span class="tag">Front</span><canvas id="cFront" width="1600" height="1840" aria-label="Front mockup preview"></canvas></div>
+        <div class="view" data-view="back"><span class="tag">Back</span><canvas id="cBack" width="1600" height="1840" aria-label="Back mockup preview"></canvas></div>
+      </div>
+      <p class="small">Garment cut and camera angle stay the same for every colour. The print follows the chest curve, picks up fabric folds and lighting, and is exported at 1600×1840 px.</p>
+    </section>
+  </div>
+</div>
+<script src="studio/core.js"></script>
 <script>
-const byId = id => document.getElementById(id);
-const images = {};
-const canvas = byId('preview');
-const ctx = canvas.getContext('2d');
-const status = byId('status');
-function render() {
-  const garment = images[byId('side').value];
-  byId('download').disabled = !(garment && images.art);
-  if (!garment) {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    status.textContent = 'Select a garment photo for this view.';
-    return;
-  }
-  const scale = Math.min(1, 2400 / Math.max(garment.width, garment.height));
-  canvas.width = Math.round(garment.width * scale);
-  canvas.height = Math.round(garment.height * scale);
-  ctx.drawImage(garment, 0, 0, canvas.width, canvas.height);
-  if (!images.art) {
-    status.textContent = 'Select transparent artwork to preview.';
-    return;
-  }
-  const w = canvas.width * byId('size').value / 100;
-  const h = w * images.art.height / images.art.width;
-  const x = canvas.width * byId('x').value / 100 - w / 2;
-  const y = canvas.height * byId('y').value / 100 - h / 2;
-  ctx.save();
-  ctx.globalAlpha = .94;
-  ctx.drawImage(images.art, x, y, w, h);
-  ctx.restore();
-  status.textContent = 'Mockup ready.';
-}
-for (const id of ['front', 'back', 'art']) {
-  byId(id).addEventListener('change', async event => {
-    const file = event.target.files[0];
-    delete images[id];
-    render();
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    try {
-      const image = new Image();
-      image.src = url;
-      await image.decode();
-      if (event.target.files[0] !== file) return;
-      images[id] = image;
-      render();
-    } catch {
-      if (event.target.files[0] === file) status.textContent = 'This image could not be opened.';
-    } finally {
-      URL.revokeObjectURL(url);
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s), S = window.Studio;
+  const W = 1000, H = 1150, SCALE = 1.6; // design space → export size 1600×1840
+  const GARMENT_COLORS = ['#f7f7f4', '#111214', '#1f2a44', '#7a1f2b', '#2f4b3a', '#9aa0a6', '#d9c7a7', '#e7b7c0', '#c8d8ea', '#f2c14e', '#e2622d', '#5b4a8b'];
+  const PAYLOAD_KEY = 'signaldesk.mockup.payload';
+
+  // ---------- garment shapes (fixed cut & camera for every colour) ----------
+  const SHAPES = {
+    tshirt: {
+      front: { body: 'M330 60 C410 150 590 150 670 60 L860 130 L992 360 L846 432 L820 330 C815 600 828 900 836 1110 C612 1132 388 1132 164 1110 C172 900 185 600 180 330 L154 432 L8 360 L140 130 Z',
+        neck: 'M330 60 C410 150 590 150 670 60', extra: [], print: { cx: 500, cy: 430, w: 430 } },
+      back: { body: 'M330 60 C410 92 590 92 670 60 L860 130 L992 360 L846 432 L820 330 C815 600 828 900 836 1110 C612 1132 388 1132 164 1110 C172 900 185 600 180 330 L154 432 L8 360 L140 130 Z',
+        neck: 'M330 60 C410 92 590 92 670 60', extra: [], print: { cx: 500, cy: 420, w: 470 } },
+      folds: [[230, 340, 390, 520, 70, -1], [770, 340, 610, 520, 70, -1], [420, 640, 470, 1060, 50, 1], [610, 620, 560, 1040, 46, 1], [300, 900, 330, 1100, 60, -1], [700, 880, 680, 1100, 60, -1], [100, 280, 200, 400, 40, -1], [900, 280, 800, 400, 40, -1]],
+    },
+    hoodie: {
+      front: { body: 'M300 150 L150 210 C80 420 34 720 20 990 L140 1010 C158 820 176 620 202 440 C202 720 198 960 204 1090 L796 1090 C802 960 798 720 798 440 C824 620 842 820 860 1010 L980 990 C966 720 920 420 850 210 L700 150 Z',
+        neck: 'M370 150 C420 240 580 240 630 150', hood: 'M300 160 C300 0 700 0 700 160 C640 120 360 120 300 160 Z',
+        extra: ['pocket', 'strings', 'ribs'], print: { cx: 500, cy: 470, w: 400 } },
+      back: { body: 'M300 150 L150 210 C80 420 34 720 20 990 L140 1010 C158 820 176 620 202 440 C202 720 198 960 204 1090 L796 1090 C802 960 798 720 798 440 C824 620 842 820 860 1010 L980 990 C966 720 920 420 850 210 L700 150 Z',
+        neck: '', hood: 'M300 150 C280 470 720 470 700 150 C640 110 360 110 300 150 Z', extra: ['ribs', 'hoodseam'], print: { cx: 500, cy: 640, w: 460 } },
+      folds: [[220, 380, 360, 560, 70, -1], [780, 380, 640, 560, 70, -1], [90, 600, 120, 950, 40, -1], [910, 600, 880, 950, 40, -1], [430, 650, 450, 1000, 50, 1], [600, 640, 580, 1000, 46, 1], [320, 1000, 360, 1080, 50, -1], [680, 1000, 640, 1080, 50, -1]],
+    },
+  };
+  const PLACEMENTS = { center: [0, 0, 1], leftchest: [0.22, -0.1, 0.32], full: [0, 0.12, 1.2], upper: [0, -0.12, 0.85] };
+
+  // ---------- state ----------
+  const blankSide = () => ({ art: null, artName: '', printMode: 'original', printColor: '#ffffff', placement: 'center', size: 62, px: 0, py: 0, photo: null, none: false });
+  const state = { garment: 'tshirt', color: GARMENT_COLORS[0], bg: 'studio', side: 'front', realism: 70, sides: { front: blankSide(), back: blankSide() }, payload: null, arts: [] };
+  const status = (t) => ($('#status').textContent = t);
+
+  // fabric noise texture (generated once)
+  const noise = document.createElement('canvas');
+  noise.width = noise.height = 256;
+  { const n = noise.getContext('2d'), img = n.createImageData(256, 256); for (let i = 0; i < img.data.length; i += 4) { const v = 110 + Math.random() * 40; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; } n.putImageData(img, 0, 0); }
+
+  const loadImg = (src) => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+
+  // ---------- artwork ----------
+  async function artCanvas(side) {
+    const sd = state.sides[side];
+    if (!sd.art || sd.none) return null;
+    let c;
+    if (sd.art.doc) {
+      const doc = { ...sd.art.doc, bg: null }; // print files are transparent
+      const k = Math.min(1, 1400 / Math.max(doc.w, doc.h));
+      c = await S.toCanvas(doc, k);
+    } else {
+      const im = sd.art.img, k = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight));
+      c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
     }
+    if (sd.printMode === 'tint') { const x = c.getContext('2d'); x.globalCompositeOperation = 'source-in'; x.fillStyle = sd.printColor; x.fillRect(0, 0, c.width, c.height); }
+    return trimCanvas(c);
+  }
+  function trimCanvas(c) {
+    const x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data;
+    let t = c.height, l = c.width, r = 0, b = 0;
+    for (let y = 0; y < c.height; y += 2) for (let i = 0; i < c.width; i += 2) if (d[(y * c.width + i) * 4 + 3] > 8) { if (y < t) t = y; if (y > b) b = y; if (i < l) l = i; if (i > r) r = i; }
+    if (r <= l || b <= t) return c;
+    const o = document.createElement('canvas'); o.width = r - l + 2; o.height = b - t + 2;
+    o.getContext('2d').drawImage(c, l, t, o.width, o.height, 0, 0, o.width, o.height);
+    return o;
+  }
+
+  // ---------- render ----------
+  function shade(ctx, g, realism) {
+    const k = realism / 100;
+    ctx.save(); ctx.filter = 'blur(38px)';
+    for (const [x1, y1, x2, y2, w, s] of g.folds) {
+      // each fold = a soft shadow trough with a highlight ridge beside it
+      const nx = (y2 - y1), ny = -(x2 - x1), len = Math.hypot(nx, ny) || 1, ox = (nx / len) * w * 0.55, oy = (ny / len) * w * 0.55;
+      for (const [dx, dy, col] of [[0, 0, s < 0 ? `rgba(0,0,0,${0.11 * k})` : `rgba(255,255,255,${0.12 * k})`], [ox, oy, s < 0 ? `rgba(255,255,255,${0.07 * k})` : `rgba(0,0,0,${0.06 * k})`]]) {
+        ctx.strokeStyle = col; ctx.lineWidth = w * 1.5; ctx.lineCap = 'round'; ctx.beginPath();
+        ctx.moveTo(x1 + dx, y1 + dy); ctx.quadraticCurveTo((x1 + x2) / 2 + 24 + dx, (y1 + y2) / 2 + dy, x2 + dx, y2 + dy); ctx.stroke();
+      }
+    }
+    ctx.restore();
+    // top-left key light, soft edge falloff
+    const lg = ctx.createLinearGradient(80, 40, 920, 1120); lg.addColorStop(0, `rgba(255,255,255,${0.14 * k})`); lg.addColorStop(0.55, 'rgba(255,255,255,0)'); lg.addColorStop(1, `rgba(0,0,0,${0.18 * k})`);
+    ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
+    const eg = ctx.createRadialGradient(500, 600, 260, 500, 600, 640); eg.addColorStop(0, 'rgba(0,0,0,0)'); eg.addColorStop(1, `rgba(0,0,0,${0.16 * k})`);
+    ctx.fillStyle = eg; ctx.fillRect(0, 0, W, H);
+  }
+  const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255; };
+  const darker = (hex, k) => S.mix(hex, '#000000', k), lighter = (hex, k) => S.mix(hex, '#ffffff', k);
+
+  async function render(side) {
+    const canvas = side === 'front' ? $('#cFront') : $('#cBack'), ctx = canvas.getContext('2d'), sd = state.sides[side];
+    const g = SHAPES[state.garment], shape = g[side];
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (state.bg !== 'transparent') { const bg = ctx.createLinearGradient(0, 0, 0, canvas.height); bg.addColorStop(0, state.bg === 'white' ? '#ffffff' : '#ecebe7'); bg.addColorStop(1, state.bg === 'white' ? '#ffffff' : '#dcdad4'); ctx.fillStyle = bg; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    ctx.translate(0, 0);
+
+    const art = await artCanvas(side);
+    if (sd.photo) { // user's own garment photo
+      const im = sd.photo, k = Math.min(W / im.naturalWidth, H / im.naturalHeight), dw = im.naturalWidth * k, dh = im.naturalHeight * k;
+      ctx.drawImage(im, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      if (art) drawPrint(ctx, art, shape.print, sd, null, im);
+      return;
+    }
+    const body = new Path2D(shape.body), col = state.color, dark = lum(col) < 0.35;
+    // ground shadow
+    ctx.save(); ctx.filter = 'blur(30px)'; ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(500, 1135, 380, 26, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    if (shape.hood && side === 'front') { ctx.fillStyle = darker(col, 0.18); ctx.fill(new Path2D(shape.hood)); }
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 18; ctx.fillStyle = col; ctx.fill(body); ctx.restore();
+    // details
+    ctx.save(); ctx.clip(body);
+    if (shape.extra.includes('ribs')) { ctx.fillStyle = darker(col, 0.08); ctx.fillRect(200, 1040, 600, 60); ctx.save(); ctx.rotate(0); ctx.fillRect(0, 960, 160, 60); ctx.fillRect(840, 960, 160, 60); ctx.restore(); }
+    if (shape.extra.includes('pocket')) { ctx.fillStyle = darker(col, 0.05); ctx.strokeStyle = darker(col, 0.25); ctx.lineWidth = 4; ctx.setLineDash([10, 8]); const p = new Path2D('M330 760 L670 760 L724 990 L276 990 Z'); ctx.fill(p); ctx.stroke(p); ctx.setLineDash([]); }
+    if (shape.extra.includes('hoodseam')) { ctx.strokeStyle = darker(col, 0.25); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(500, 140); ctx.lineTo(500, 380); ctx.stroke(); }
+    shade(ctx, g, state.realism);
+    ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.05 + state.realism / 2500; ctx.fillStyle = ctx.createPattern(noise, 'repeat'); ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    if (shape.hood && side === 'back') { const hood = new Path2D(shape.hood); ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10; ctx.fillStyle = darker(col, 0.04); ctx.fill(hood); ctx.restore(); ctx.strokeStyle = darker(col, 0.25); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(500, 130); ctx.lineTo(500, 380); ctx.stroke(); }
+    if (shape.neck) { ctx.strokeStyle = darker(col, dark ? 0.35 : 0.14); ctx.lineWidth = 22; ctx.lineCap = 'round'; ctx.stroke(new Path2D(shape.neck)); ctx.strokeStyle = lighter(col, 0.12); ctx.lineWidth = 3; ctx.stroke(new Path2D(shape.neck)); }
+    if (side === 'front' && state.garment === 'hoodie') { // hood opening + drawstrings
+      ctx.fillStyle = darker(col, 0.45); ctx.beginPath(); ctx.ellipse(500, 150, 128, 46, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = dark ? '#e8e8e8' : darker(col, 0.3); ctx.lineWidth = 9; ctx.lineCap = 'round';
+      for (const [x1, x2] of [[455, 440], [545, 560]]) { ctx.beginPath(); ctx.moveTo(x1, 196); ctx.quadraticCurveTo(x1 - 4, 300, x2, 420); ctx.stroke(); ctx.fillStyle = '#c9c9c9'; ctx.fillRect(x2 - 6, 420, 12, 26); }
+    }
+    if (art) drawPrint(ctx, art, shape.print, sd, g, null);
+  }
+
+  // Print with chest curvature, fold displacement and the garment's own light & shadow on top
+  function drawPrint(ctx, art, area, sd, g, photo) {
+    const [ox, oy, ks] = PLACEMENTS[sd.placement] || PLACEMENTS.center;
+    const w = area.w * ks * (sd.size / 62), h = (w * art.height) / art.width;
+    const cx = area.cx + ox * 1000 * 0.5 * (sd.placement === 'leftchest' ? 1 : 0) + sd.px * 6, cy = area.cy + oy * 1000 * 0.5 + sd.py * 6 + (sd.placement === 'leftchest' ? -60 : 0);
+    const x0 = cx - w / 2, y0 = cy - h / 2;
+    const k = state.realism / 100;
+    // warp into an offscreen canvas in design space
+    const off = document.createElement('canvas'); off.width = Math.ceil(w * SCALE); off.height = Math.ceil((h + 40) * SCALE);
+    const o = off.getContext('2d'), strips = Math.max(40, Math.round(off.width / 3));
+    for (let i = 0; i < strips; i++) {
+      const u = i / strips, sx = u * art.width, sw = art.width / strips + 1;
+      const t = (u - 0.5) * 2, curve = 1 - 0.035 * k * t * t, dy = (Math.sin(u * Math.PI * 3.2 + 0.6) * 5 + t * t * 10) * k * SCALE;
+      const dh = off.height - 40 * SCALE;
+      o.drawImage(art, sx, 0, sw, art.height, u * off.width, dy + (dh * (1 - curve)) / 2 + 20 * SCALE, off.width / strips + 1, dh * curve);
+    }
+    // shade the print with the same folds/light as the fabric (multiply / screen, kept inside the ink)
+    if (g) {
+      const sh = document.createElement('canvas'); sh.width = off.width; sh.height = off.height;
+      const s = sh.getContext('2d'); s.setTransform(SCALE, 0, 0, SCALE, -x0 * SCALE, -(y0 - 20) * SCALE); shade(s, g, state.realism);
+      o.globalCompositeOperation = 'source-atop'; o.globalAlpha = 0.9; o.drawImage(sh, 0, 0); o.globalAlpha = 1;
+      o.globalCompositeOperation = 'source-atop'; o.globalAlpha = 0.07 * k + 0.02; o.fillStyle = o.createPattern(noise, 'repeat'); o.fillRect(0, 0, off.width, off.height); o.globalAlpha = 1;
+    }
+    ctx.save();
+    ctx.globalAlpha = 0.96;
+    ctx.drawImage(off, x0, y0 - 20, w, h + 40);
+    if (photo) { // let the photo's folds show through the print
+      ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.35 * k;
+      const kk = Math.min(W / photo.naturalWidth, H / photo.naturalHeight), dw = photo.naturalWidth * kk, dh = photo.naturalHeight * kk;
+      ctx.beginPath(); ctx.rect(x0, y0 - 20, w, h + 40); ctx.clip(); ctx.drawImage(photo, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    }
+    ctx.restore();
+  }
+
+  let pending = null;
+  async function renderAll() {
+    if (pending) return pending;
+    pending = (async () => { try { await S.loadFonts(); await render('front'); await render('back'); syncControls(); } catch (e) { status('Could not render: ' + e.message); } finally { pending = null; } })();
+    return pending;
+  }
+
+  // ---------- UI ----------
+  function syncControls() {
+    const sd = state.sides[state.side];
+    for (const id of ['printMode', 'printColor', 'placement', 'size', 'px', 'py']) $('#' + id).value = sd[id];
+    $('#realism').value = state.realism; $('#noArt').checked = sd.none; $('#bg').value = state.bg;
+    document.querySelectorAll('[data-side]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.side === state.side));
+    document.querySelectorAll('[data-garment]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.garment === state.garment));
+    document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.dataset.view === state.side));
+    document.querySelectorAll('#garmentSwatches button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.color === state.color));
+    document.querySelectorAll('#artList button').forEach((b) => b.setAttribute('aria-pressed', sd.art && sd.art.key === b.dataset.key));
+  }
+  $('#garmentSwatches').innerHTML = GARMENT_COLORS.map((c) => `<button type="button" data-color="${c}" style="background:${c}" aria-label="Garment colour ${c}"></button>`).join('') + '<input type="color" id="customColor" aria-label="Custom garment colour" value="#f7f7f4">';
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.color) { state.color = b.dataset.color; matchPrints(); renderAll(); }
+    if (b.dataset.garment) { state.garment = b.dataset.garment; renderAll(); }
+    if (b.dataset.side) { state.side = b.dataset.side; syncControls(); }
+    if (b.dataset.key) { const a = state.arts.find((x) => x.key === b.dataset.key); state.sides[state.side].art = a; state.sides[state.side].none = false; renderAll(); }
   });
-}
-for (const id of ['side', 'size', 'x', 'y']) byId(id).addEventListener('input', render);
-byId('download').addEventListener('click', () => {
-  canvas.toBlob(blob => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'signaldesk-' + byId('side').value + '.png';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }, 'image/png');
-});
-render();
+  document.querySelectorAll('.view').forEach((v) => v.addEventListener('click', () => { state.side = v.dataset.view; syncControls(); }));
+  function matchPrints() {
+    const wantDark = lum(state.color) < 0.45;
+    for (const side of ['front', 'back']) {
+      const a = state.sides[side].art; if (!a || !a.doc) continue;
+      if (a.edited && !state.arts.find((x) => x.key === (/-dark$/.test(a.key) ? a.key.slice(0, -5) : a.key + '-dark'))?.edited) continue; // never swap away from your edited artwork
+      const base = a.key.replace(/-dark$/, ''), swap = state.arts.find((x) => x.key === (wantDark ? base + '-dark' : base));
+      if (swap) state.sides[side].art = swap;
+    }
+  }
+  $('#customColor').addEventListener('input', (e) => { state.color = e.target.value; matchPrints(); renderAll(); });
+  for (const id of ['printMode', 'printColor', 'placement', 'size', 'px', 'py']) $('#' + id).addEventListener('input', (e) => { const v = e.target.value; state.sides[state.side][id] = e.target.type === 'range' ? +v : v; if (id === 'printColor') state.sides[state.side].printMode = 'tint'; renderAll(); });
+  $('#realism').addEventListener('input', (e) => { state.realism = +e.target.value; renderAll(); });
+  $('#bg').addEventListener('change', (e) => { state.bg = e.target.value; renderAll(); });
+  $('#noArt').addEventListener('change', (e) => { state.sides[state.side].none = e.target.checked; renderAll(); });
+  $('#artUpload').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const url = URL.createObjectURL(f);
+    try { const img = await loadImg(url); const a = { key: 'upload-' + Date.now(), label: f.name, img, thumb: url }; state.arts.push(a); state.sides[state.side].art = a; state.sides[state.side].none = false; drawArtList(); renderAll(); }
+    catch { status('This image could not be opened.'); }
+  });
+  $('#photo').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const url = URL.createObjectURL(f);
+    try { state.sides[state.side].photo = await loadImg(url); renderAll(); status('Using your photo for the ' + state.side + '. Adjust placement to match the chest.'); }
+    catch { status('This photo could not be opened.'); }
+  });
+  $('#clearPhoto').addEventListener('click', () => { state.sides[state.side].photo = null; renderAll(); });
+
+  function download(canvas, name) {
+    canvas.toBlob((blob) => { if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); }, 'image/png');
+  }
+  const slug = (s) => String(s || 'signaldesk').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'signaldesk';
+  const baseName = () => `${slug(state.payload?.brand)}-${state.garment}`;
+  $('#dlFront').addEventListener('click', async () => { await renderAll(); download($('#cFront'), baseName() + '-front.png'); });
+  $('#dlBack').addEventListener('click', async () => { await renderAll(); download($('#cBack'), baseName() + '-back.png'); });
+  $('#saveBundle').addEventListener('click', async () => {
+    await renderAll();
+    const pid = state.payload?.productId;
+    if (!pid) { status('Open Mockup Studio from a generated product to add mockups to its bundle. You can still download the PNGs.'); return; }
+    const shrink = (c) => { const k = 1100 / c.width, o = document.createElement('canvas'); o.width = 1100; o.height = Math.round(c.height * k); const x = o.getContext('2d'); x.fillStyle = state.bg === 'transparent' ? '#ffffff' : '#ecebe7'; x.fillRect(0, 0, o.width, o.height); x.drawImage(c, 0, 0, o.width, o.height); return o.toDataURL('image/jpeg', 0.86); };
+    const data = { garment: state.garment, color: state.color, at: Date.now(), front: shrink($('#cFront')), back: shrink($('#cBack')) };
+    try { localStorage.setItem('signaldesk.mockups.' + pid, JSON.stringify(data)); status('Saved. Tick "Include mockups" when you download the ZIP or prepare the listing.'); }
+    catch { status('Browser storage is full — download the PNGs instead.'); }
+  });
+
+  function drawArtList() {
+    $('#artList').innerHTML = state.arts.map((a) => `<button type="button" data-key="${a.key}" title="${a.label}"><img alt="" src="${a.thumb}"><span>${String(a.label).slice(0, 18)}</span></button>`).join('') || '<p class="small">Open Mockup Studio from a product in Signaldesk to use its artwork, or upload a PNG.</p>';
+    syncControls();
+  }
+  async function init() {
+    let p = null;
+    try { p = JSON.parse(localStorage.getItem(PAYLOAD_KEY) || 'null'); } catch {}
+    state.payload = p;
+    if (p && Array.isArray(p.designs)) {
+      for (const d of p.designs) {
+        const thumbDoc = { ...d.doc, bg: null };
+        const c = await S.toCanvas(thumbDoc, Math.min(1, 160 / Math.max(d.doc.w, d.doc.h)));
+        state.arts.push({ key: d.key, label: d.label, doc: d.doc, edited: !!d.edited, thumb: c.toDataURL('image/png') });
+      }
+      const pick = (keys) => state.arts.find((a) => keys.some((k) => a.key.includes(k)));
+      state.sides.front.art = state.arts.find((a) => a.key === p.selected) || pick(['print']) || state.arts[0] || null;
+      state.sides.back.art = state.sides.front.art;
+      if (/dark/.test(state.sides.front.art?.key || '')) state.color = '#111214';
+      status(`Artwork from “${p.brand || 'your product'}” loaded. Choose a garment, colours and placement.`);
+    } else status('No product artwork yet — upload a transparent PNG, or open Mockup Studio from a product.');
+    drawArtList();
+    await renderAll();
+  }
+  window.mockupStudio = { state, renderAll, render };
+  init();
+})();
 </script>
+</body>
+</html>

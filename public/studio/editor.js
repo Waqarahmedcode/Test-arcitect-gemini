@@ -16,6 +16,7 @@
         <button type="button" data-ed="text">＋ Text</button><button type="button" data-ed="rect">▭ Shape</button><button type="button" data-ed="circle">◯ Circle</button>
         <button type="button" data-ed="icon">✦ Icon</button><button type="button" data-ed="photo">🖼 Photo</button>
         <label class="sd-bg">Background <input type="color" data-ed="bg"></label>
+        <label class="sd-bg">Palette <select data-ed="palette"><option value="">Change all colours…</option>${S.PALETTES.map((p, i) => `<option value="${i}">${p.name}</option>`).join('')}</select></label>
         <button type="button" data-ed="undo" title="Undo (Ctrl+Z)">↶ Undo</button><button type="button" data-ed="reset">Reset</button><button type="button" class="primary" data-ed="done">✓ Done</button>
       </div>
       <div class="sd-body"><div class="sd-canvas" tabindex="0" aria-label="Design canvas. Click a layer to select it; arrow keys move it."></div><aside class="sd-panel"></aside></div>
@@ -97,7 +98,7 @@
         `<div class="sd-row">${field('Size', `<input type="number" min="4" max="1200" data-p="size" value="${Math.round(l.size)}">`)}${field('Weight', `<select data-p="weight">${[400, 500, 600, 700, 800, 900].map((w) => `<option ${+l.weight === w ? 'selected' : ''}>${w}</option>`).join('')}</select>`)}</div>` +
         `<div class="sd-row">${field('Colour', `<input type="color" data-p="color" value="${solid(l.color)}">`)}${field('Align', `<select data-p="align">${['left', 'center', 'right'].map((a) => `<option ${l.align === a ? 'selected' : ''}>${a}</option>`).join('')}</select>`)}</div>` +
         `<div class="sd-row">${field('Letter spacing', `<input type="number" step="0.5" data-p="ls" value="${l.ls || 0}">`)}${field('Line height', `<input type="number" step="0.05" min="0.6" max="3" data-p="lh" value="${l.lh || 1.15}">`)}</div>`;
-      else if (l.type === 'image') props = `<button type="button" data-ed="replace">Replace photo</button>` + field('Shape', `<select data-p="shape"><option value="">Rectangle</option><option value="ellipse" ${l.shape === 'ellipse' ? 'selected' : ''}>Circle</option></select>`) +
+      else if (l.type === 'image') props = `<button type="button" data-ed="replace">Replace photo</button><button type="button" data-ed="cutout">✂ Remove background…</button>` + field('Shape', `<select data-p="shape"><option value="">Rectangle</option><option value="ellipse" ${l.shape === 'ellipse' ? 'selected' : ''}>Circle</option></select>`) +
         field('Corner radius', `<input type="number" min="0" data-p="radius" value="${Math.round(l.radius || 0)}">`) + (l.credit ? `<p class="sd-hint">${esc(l.credit)}</p>` : '');
       else if (l.type === 'line') props = `<div class="sd-row">${field('Colour', `<input type="color" data-p="stroke" value="${solid(l.stroke)}">`)}${field('Width', `<input type="number" min="1" data-p="sw" value="${Math.round(l.sw || 2)}">`)}</div>`;
       else props = `<div class="sd-row">${field(l.fill && l.fill.stops ? 'Gradient start' : 'Fill', `<input type="color" data-p="fill" value="${solid(l.fill, '#ffffff')}">`)}${l.fill && l.fill.stops ? field('Gradient end', `<input type="color" data-p="fill2" value="${solid({ stops: [[0, l.fill.stops[l.fill.stops.length - 1][1]]] })}">`) : field('Outline', `<input type="color" data-p="stroke" value="${solid(l.stroke, '#000000')}">`)}</div>` +
@@ -142,6 +143,7 @@
         else { const w = m * 0.5, h = (w * p.ih) / p.iw; const n = S.L.image(p.src, doc.w / 2 - w / 2, doc.h / 2 - h / 2, w, h, { iw: p.iw, ih: p.ih, radius: m * 0.02, credit: p.credit }); doc.layers.push(n); sel = n.id; }
         draw(); commit(false);
       });
+      else if (a === 'cutout') { const l = layer(); if (l && l.type === 'image') cutout(l); }
       else if (a === 'undo') undo();
       else if (a === 'reset') { if (confirm('Reset this design to the generated template? Your edits to it will be lost.')) { opts.onReset && opts.onReset(); } }
       else if (a === 'done') opts.onDone && opts.onDone();
@@ -149,12 +151,45 @@
       else if (a === 'dup') { const l = layer(); if (l) add({ ...clone(l), id: S.lid(), x: l.x + m * 0.03, y: l.y + m * 0.03, name: (l.name || l.type) + ' copy' }); }
       else if (a === 'front' || a === 'back') { const i = doc.layers.findIndex((l) => l.id === sel), j = a === 'front' ? i + 1 : i - 1; if (i >= 0 && j >= 0 && j < doc.layers.length) { snapshot(); [doc.layers[i], doc.layers[j]] = [doc.layers[j], doc.layers[i]]; draw(); commit(false); } }
     });
+    const palSel = host.querySelector('[data-ed="palette"]');
+    let currentPal = opts.palette || S.PALETTES[0];
+    palSel.addEventListener('change', () => {
+      if (palSel.value === '') return;
+      const next = S.PALETTES[+palSel.value];
+      snapshot(); doc = S.recolor(doc, currentPal, next); currentPal = next; palSel.value = '';
+      draw(); commit(false); opts.onPalette && opts.onPalette(+S.PALETTES.indexOf(next));
+    });
     const bgInput = host.querySelector('[data-ed="bg"]');
     bgInput.value = solid(doc.bg, '#ffffff');
     bgInput.addEventListener('focus', snapshot);
     bgInput.addEventListener('input', () => { doc.bg = bgInput.value; draw(); commit(false); });
     function remove() { const i = doc.layers.findIndex((l) => l.id === sel); if (i >= 0) { snapshot(); doc.layers.splice(i, 1); sel = null; draw(); commit(false); } }
     function undo() { const prev = history.pop(); if (prev) { doc = JSON.parse(prev); if (!layer()) sel = null; draw(); commit(false); } }
+    // Optional background removal with a before/after preview before applying
+    function cutout(l) {
+      if (!S.removeBackground) return;
+      const d = document.createElement('dialog');
+      d.className = 'sd-dialog';
+      d.innerHTML = `<div class="row between"><h2>Remove background</h2><button type="button" data-x aria-label="Close">×</button></div>
+        <p class="small">Works best on photos with a plain or simple background. Preview first — nothing changes until you apply.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><figure style="margin:0"><img alt="Before" src="${esc(l.src)}" style="width:100%;max-height:300px;object-fit:contain;border-radius:10px;background:#eee"><figcaption class="small">Before</figcaption></figure>
+        <figure style="margin:0"><img alt="After" data-after style="width:100%;max-height:300px;object-fit:contain;border-radius:10px;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 50%/16px 16px"><figcaption class="small" data-info>Processing…</figcaption></figure></div>
+        <label class="sd-field" style="margin-top:10px"><span>Strength</span><input type="range" min="8" max="110" value="40" data-tol></label>
+        <div class="row" style="margin-top:12px"><button type="button" class="primary" data-apply disabled>Apply</button><button type="button" data-x>Cancel</button></div>`;
+      document.body.append(d);
+      let result = null, run = 0;
+      const update = async () => {
+        const id = ++run; d.querySelector('[data-info]').textContent = 'Processing…'; d.querySelector('[data-apply]').disabled = true;
+        try { const r = await S.removeBackground(l.src, +d.querySelector('[data-tol]').value); if (id !== run) return; result = r; d.querySelector('[data-after]').src = r.src;
+          d.querySelector('[data-info]').textContent = `After — ${Math.round(r.removed * 100)}% removed`; d.querySelector('[data-apply]').disabled = false; }
+        catch { d.querySelector('[data-info]').textContent = 'Could not process this image'; }
+      };
+      d.querySelector('[data-tol]').addEventListener('change', update);
+      d.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', () => d.close()));
+      d.querySelector('[data-apply]').addEventListener('click', () => { if (!result) return; snapshot(); Object.assign(l, { src: result.src, iw: result.iw, ih: result.ih, name: (l.name || 'Photo').replace(/ \(cut out\)$/, '') + ' (cut out)' }); draw(); commit(false); d.close(); });
+      d.addEventListener('close', () => d.remove());
+      d.showModal(); update();
+    }
     function pickIcon(cb) {
       const d = document.createElement('dialog');
       d.className = 'sd-dialog';

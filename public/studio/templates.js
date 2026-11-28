@@ -172,9 +172,18 @@
   }
 
   // ---------- LOGO (name-based) ----------
-  const LOGO_VARIANTS = ['Monogram', 'Abstract mark', 'Emblem', 'Wordmark', 'Icon stack', 'Crest'];
+  const LOGO_VARIANTS = ['Monogram', 'Abstract mark', 'Emblem', 'Wordmark', 'Icon stack', 'Crest', 'Lettermark', 'Script wordmark'];
   function logoMark(ctx, x, y, s, inverse = false) {
     const { pal, c, v } = ctx, ink = inverse ? pal.l : pal.d, ini = initials(c.brand);
+    if (v % 8 === 6) return [ // Lettermark: one bold letter
+      L.rect(x + s * 0.06, y + s * 0.06, s * 0.88, s * 0.88, null, { stroke: pal.p, sw: s * 0.035, radius: s * 0.12, name: 'Letter frame' }),
+      L.text(ini[0], x, y + s * 0.12, s, s * 0.76, { font: ctx.f.h, weight: ctx.f.hw, size: Math.round(s * 0.7), color: ink, align: 'center', lh: 1.05, name: 'Lettermark' }),
+      L.rect(x + s * 0.3, y + s * 0.8, s * 0.4, s * 0.05, pal.a, { name: 'Accent bar' }),
+    ];
+    if (v % 8 === 7) return [ // Script wordmark mark: script initial in a ring
+      L.circle(x + s / 2, y + s / 2, s / 2, lin(135, pal.s, mix(pal.s, pal.p, 0.25)), { name: 'Mark circle' }),
+      L.text(ini[0], x, y + s * 0.14, s, s * 0.7, { font: S.SCRIPT_FONT, size: Math.round(s * 0.5), color: pal.p, align: 'center', lh: 1.35, name: 'Script letter' }),
+    ];
     switch (v % 6) {
       case 0: return [
         L.circle(x + s / 2, y + s / 2, s / 2, lin(135, pal.p, mix(pal.p, pal.d, 0.3)), { name: 'Mark circle' }),
@@ -225,10 +234,10 @@
   }
   function starPoly() { const p = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.2 : 0.5, a = (i * Math.PI) / 5 - Math.PI / 2; p.push([S.round(0.5 + r * Math.cos(a), 4), S.round(0.5 + r * Math.sin(a), 4)]); } return p; }
   function wordmark(ctx, x, y, w, h, o = {}) {
-    const { c, pal, v } = ctx, styles = [{ ls: 2 }, { ls: 0 }, { ls: 6, upper: true }, { ls: -1 }, { ls: 1 }, { ls: 8, upper: true }][v % 6];
+    const { c, pal, v } = ctx, styles = [{ ls: 2 }, { ls: 0 }, { ls: 6, upper: true }, { ls: -1 }, { ls: 1 }, { ls: 8, upper: true }, { ls: 12, upper: true }, { ls: 0, script: true }][v % 8];
     const text = styles.upper || ctx.f.upper ? String(c.brand).toUpperCase() : c.brand;
     return [
-      fit(L.text(text, x, y, w, h * 0.68, { font: ctx.f.h, weight: ctx.f.hw, size: Math.round(h * 0.6), ls: styles.ls, color: o.color || pal.d, align: o.align || 'center', lh: 1.05, name: 'Wordmark' }), 14),
+      fit(L.text(text, x, y, w, h * 0.68, { font: styles.script ? S.SCRIPT_FONT : ctx.f.h, weight: styles.script ? 400 : ctx.f.hw, size: Math.round(h * 0.6), ls: styles.ls, color: o.color || pal.d, align: o.align || 'center', lh: 1.05, name: 'Wordmark' }), 14),
       L.text(String(c.audience || '').toUpperCase(), x, y + h * 0.72, w, h * 0.22, { font: ctx.f.b, weight: 600, size: Math.round(h * 0.13), ls: Math.round(h * 0.04), color: o.sub || pal.p, align: o.align || 'center', name: 'Tagline' }),
     ];
   }
@@ -258,11 +267,12 @@
   }
 
   // ---------- T-SHIRT ----------
-  const TSHIRT_VARIANTS = ['Vintage badge', 'Bold stack', 'Retro sunset', 'Minimal line', 'Varsity', 'Streetwear'];
+  const TSHIRT_VARIANTS = ['Vintage badge', 'Bold stack', 'Retro sunset', 'Minimal line', 'Varsity', 'Streetwear', 'Retro gym'];
   function tshirtPrint(ctx, ink) {
     const { c, v, f, r } = ctx, W = 1500, H = 1800, out = [], name = String(c.brand), year = new Date().getFullYear();
     const T = (text, x, y, w, h, o) => fit(L.text(text, x, y, w, h, { font: f.h, weight: f.hw, align: 'center', lh: 1, color: ink.main, ...o }), 12);
-    switch (v % 6) {
+    if (v % 7 === 6 && S.retroGym) return S.retroGym(ctx, { ...ink, onAccent: readableOn(ink.accent) });
+    switch (v % 7) {
       case 0: // Vintage badge
         out.push(L.ellipse(150, 250, 1200, 1200, null, { stroke: ink.main, sw: 22, name: 'Outer ring' }), L.ellipse(205, 305, 1090, 1090, null, { stroke: ink.accent, sw: 8, name: 'Inner ring' }));
         out.push(...iconLayers(ctx.icon, 600, 380, 300, { main: ink.accent, accent: ink.main, cut: ink.cut }, 'Badge icon'));
