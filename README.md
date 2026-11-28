@@ -35,8 +35,10 @@ cookies limited to `/api/canva`, and refreshed automatically. There is no databa
 1. Open the [Canva Developer Portal](https://www.canva.com/developers/integrations/connect-api)
    → **Your integrations** → **Create an integration**. This is a *Connect integration*, not a Canva app.
 2. **Configuration:** note the **Client ID**, then **Generate secret** and copy it.
-3. **Scopes:** enable `profile:read`, `asset:read`, `asset:write`, `design:meta:read`,
-   `design:content:read` and `design:content:write`.
+3. **Scopes:** enable `asset:read`, `asset:write`, `design:content:read` and `design:content:write`.
+   Signaldesk requests exactly these four; Canva rejects the login if it asks for a scope the
+   integration doesn't have. Optional: enable `profile:read` too and add it to `SCOPES` in
+   `lib/canva.js` to show the connected account's name in Settings.
 4. **Authentication → Redirect URLs:** add
    - `https://<your-project>.vercel.app/api/canva/callback`
    - `http://127.0.0.1:3000/api/canva/callback` for local development. Canva requires `127.0.0.1`, not `localhost`.
