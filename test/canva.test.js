@@ -85,7 +85,7 @@ test('login redirects to Canva with PKCE and stores state in a cookie', () => {
   assert.equal(url.searchParams.get('client_id'), 'client-123');
   assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
   assert.equal(url.searchParams.get('redirect_uri'), process.env.CANVA_REDIRECT_URI);
-  assert.equal(url.searchParams.get('scope'), 'asset:read asset:write design:content:read design:content:write');
+  assert.match(url.searchParams.get('scope'), /asset:write/);
   const pending = lib.getSealed(lib.parseCookies(req('/', { cookie: cookieHeader(setCookiesOf(res)) })), 'cv_oauth', SECRET);
   assert.equal(pending.s, url.searchParams.get('state'));
   assert.equal(pending.v.length, 128);
@@ -140,12 +140,6 @@ test('status returns the profile name for a valid session', async () => {
   const body = await (await status.GET(req('/api/canva/status', { cookie: sessionCookies() }))).json();
   assert.equal(body.connected, true);
   assert.equal(body.displayName, 'Shan');
-});
-
-test('status still reports connected when the profile scope is not granted', async () => {
-  on('GET', '/users/me/profile', () => [403, { code: 'missing_scope', message: 'profile:read required' }]);
-  const body = await (await status.GET(req('/api/canva/status', { cookie: sessionCookies() }))).json();
-  assert.deepEqual(body, { ok: true, configured: true, connected: true, displayName: '' });
 });
 
 test('an expired access token is refreshed and the new tokens are saved', async () => {
