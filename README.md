@@ -40,6 +40,17 @@ keyword-matched icons (e.g. "coffee" → cup).
   T-shirt / icon concepts) and a marketplace listing (title ≤140 chars, 13 tags, description).
 - **ZIP** — SVG, high-res PNG, Canva PPTX per design, `PROMPTS.md`, README and editable source.
 
+## Bringing Canva edits back (Return navigation)
+
+Canva's Export/Share menus can't contain a third-party "send to Signaldesk" option. Instead, Signaldesk
+uses Canva's **Return navigation**: every "Open in Canva" link carries the product ID
+(`correlation_state`), Canva shows a **Return to Signaldesk** button in the editor, and
+`/api/canva/return` verifies Canva's signed `correlation_jwt` (public keys from `/v1/connect/keys`)
+before opening the Library and exporting the edited design (PNG, JPG or PDF).
+
+Enable it once in the Developer Portal: your integration → **Return navigation** → turn on and set the
+return URL to `https://<your-project>.vercel.app/api/canva/return`.
+
 ## Layout
 
 ```
