@@ -1,0 +1,278 @@
+/* Signaldesk — Logo Studio view (3 steps: Enter name → Choose design → Edit & export).
+ * Uses the app's globals: state, save, render, toast, download, zip, uid, date, snapshot, esc, slug, go.
+ */
+(function (root) {
+  'use strict';
+  const S = root.Studio, Lg = () => S.logo;
+  let editing = false, undo = [], mocks = {}, batchRun = null;
+  const DARK = '#141518';
+
+  // ---------- state ----------
+  function ls() {
+    if (!state.logo) state.logo = { input: { name: 'TERRAFOLD', letters: 'TF', industry: 'Interior Design', keywords: 'folded paper, warm, architectural', type: 'lettermark' }, concepts: [], history: [], shown: [], selected: 0, batch: [] };
+    return state.logo;
+  }
+  const sel = () => ls().concepts[ls().selected];
+  const setSel = (spec, pushUndo = true) => { if (pushUndo && sel()) { undo.push(JSON.stringify(sel())); if (undo.length > 50) undo.shift(); } ls().concepts[ls().selected] = spec; mocks = {}; save(); };
+  const docOf = (spec) => Lg().build(spec);
+
+  // ---------- previews ----------
+  const svgImg = (doc, cls = '', style = '') => Studio.svg(doc).replace('<svg ', `<svg class="${cls}" style="${style}" role="img" aria-label="${esc(doc.name || 'Logo')}" `);
+  function recolor(doc, fn) { return { ...doc, layers: doc.layers.map((l) => ({ ...l, fill: l.fill && typeof l.fill === 'string' ? fn(l.fill) : l.fill && l.fill.stops ? fn(l.fill.stops[0][1]) : l.fill, stroke: l.stroke ? fn(l.stroke) : l.stroke, color: l.color ? fn(l.color) : l.color })) }; }
+  function previews(spec, doc) {
+    const pal = Lg().palette(spec);
+    const dark = recolor(doc, (c) => (S.contrast(c, DARK) < 2.2 ? (S.luminance(c) < 0.5 ? '#ffffff' : c) : c));
+    const frame = doc.layers.find((l) => l.key === 'frame' && !l.hidden && S.isHex(l.fill)), ref = frame && S.luminance(frame.fill);
+    // single ink: everything in one ink; details lighter than a filled frame are knocked out to paper
+    const ink = recolor(doc, (c) => (frame && S.isHex(c) && S.luminance(c) > ref + 0.2 ? '#ffffff' : '#111111'));
+    return [['Light', { ...doc, bg: pal.background }], ['Dark', { ...dark, bg: DARK }], ['Single ink', { ...ink, bg: '#ffffff' }]];
+  }
+  const checkRow = (c) => `<li class="lg-check ${c.status}"><span aria-hidden="true">${c.status === 'pass' ? '✓' : c.status === 'warn' ? '!' : '✕'}</span> ${esc(c.label)} <small>${esc(c.value)}</small></li>`;
+  const checkSummary = (cs) => { const f = cs.filter((c) => c.status !== 'pass').length; return f ? pill(`${f} check${f > 1 ? 's' : ''} to review`, 'warn') : pill('All checks pass', 'good'); };
+
+  // ---------- view ----------
+  function view() {
+    const L0 = ls(), inp = L0.input, letters = Lg().deriveLetters(inp.name, inp.letters), types = Lg().typesFor(inp);
+    const s = sel(), d = s && docOf(s);
+    const step = (n, t, on) => `<span class="lg-step ${on ? 'on' : ''}"><b>${n}</b> ${t}</span>`;
+    let html = head('Logo Studio', 'Type your business name, pick one of three vector concepts, then edit and export a complete logo kit.') +
+      `<div class="lg-steps" aria-label="Progress">${step(1, 'Enter name', true)}${step(2, 'Choose design', L0.concepts.length)}${step(3, 'Edit & export', !!s)}</div>
+      <section class="card stack" aria-labelledby="lg1"><h2 id="lg1">1 · Enter name</h2>
+        <div class="grid two"><label class="field"><span>Business name (kept exactly as typed)</span><input data-lg-input="name" value="${esc(inp.name)}" autocomplete="organization"></label>
+        <label class="field"><span>Letters or initials (optional — overrides “${esc(Lg().deriveLetters(inp.name))}”)</span><input data-lg-input="letters" value="${esc(inp.letters || '')}" maxlength="3" placeholder="${esc(Lg().deriveLetters(inp.name))}"></label>
+        <label class="field"><span>Industry (optional)</span><input data-lg-input="industry" value="${esc(inp.industry || '')}" placeholder="e.g. Interior Design"></label>
+        <label class="field"><span>Keywords (optional)</span><input data-lg-input="keywords" value="${esc(inp.keywords || '')}" placeholder="e.g. folded paper, warm"></label>
+        <label class="field"><span>Logo type</span><select data-lg-input="type">${types.map((t) => `<option value="${t}" ${t === inp.type ? 'selected' : ''}>${Lg().TYPES[t]}</option>`).join('')}</select></label>
+        <div class="field"><span>Using letters</span><b style="font-size:1.4rem">${esc(letters)}</b></div></div>
+        <div class="row"><button class="primary" data-lg="generate">✦ Generate 3 concepts</button>${L0.concepts.length ? `<button data-lg="more">↻ New concepts (keeps these)</button>` : ''}</div></section>`;
+    if (L0.concepts.length) html += step2(L0);
+    if (s) html += step3(s, d);
+    return html;
+  }
+
+  function controls(s) {
+    const cons = Lg().constructionsFor(s);
+    const chip = (attr, val, cur, label) => `<button type="button" class="lg-chip" data-lg-set="${attr}" data-value="${esc(val)}" aria-pressed="${String(val) === String(cur)}">${esc(label)}</button>`;
+    const frames = s.construction ? Lg().framesFor(s.construction) : s.type === 'emblem' ? ['circle', 'shield', 'ring'] : [];
+    return `<div class="lg-controls">
+      ${cons.length ? `<div class="field"><span>Construction <small>(only options that fit “${esc(Lg().deriveLetters(s.name, s.letters))}”)</small></span><div class="row">${cons.map((c) => chip('construction', c, s.construction, Lg().CONSTRUCTIONS[c])).join('')}</div></div>` : ''}
+      ${s.type === 'wordmark' ? `<div class="field"><span>Wordmark treatment</span><div class="row">${Object.entries(Lg().WORDMARK).map(([k, v]) => chip('treatment', k, s.treatment || 'clean', v)).join('')}</div></div>` : ''}
+      ${s.type === 'symbol' || s.type === 'combination' || s.type === 'emblem' ? `<div class="field"><span>Symbol</span><div class="row">${s.type !== 'symbol' ? chip('symbol', '', s.symbol || '', 'Letters') : ''}${Object.entries(Lg().SYMBOLS).map(([k, v]) => chip('symbol', k, s.symbol || '', v)).join('')}</div></div>` : ''}
+      ${frames.length ? `<label class="field"><span>Frame / base shape</span><select data-lg-select="frame">${frames.map((f) => `<option value="${f}" ${f === s.frame ? 'selected' : ''}>${esc(Lg().INTEGRATED[f] || Lg().FRAMES[f]?.name || 'No frame')}</option>`).join('')}</select></label>` : ''}
+      <div class="field"><span>Style</span><div class="row">${Lg().STYLE_NAMES.map((n) => chip('style', n, s.style, n)).join('')}</div></div>
+      <div class="field"><span>Typography</span><div class="row">${[['serif', 'Serif'], ['sans', 'Sans-serif'], ['mono', 'Monospace']].map(([k, v]) => chip('typography', k, s.typography || 'sans', v)).join('')}</div></div>
+      <div class="field"><span>Palette (one click recolours everything)</span><div class="row">${Lg().PALETTES.map((p, i) => `<button type="button" class="lg-swatch" data-lg-set="palette" data-value="${i}" aria-pressed="${+s.palette === i}" title="${esc(p.name)}" aria-label="Palette ${esc(p.name)}"><i style="background:${p.symbol}"></i><i style="background:${p.accent}"></i><i style="background:${p.background}"></i></button>`).join('')}</div></div>
+      <div class="field"><span>Shape edges</span><div class="row">${[['original', 'Original'], ['rounded', 'Rounded'], ['sharp', 'Sharp'], ['beveled', 'Beveled']].map(([k, v]) => chip('edges', k, s.edges || 'original', v)).join('')}</div></div>
+    </div>`;
+  }
+
+  function step2(L0) {
+    return `<section class="card stack" aria-labelledby="lg2"><div class="row between"><h2 id="lg2">2 · Choose design</h2><span class="small">Three different constructions, silhouettes and typefaces from the same input.</span></div>
+      <div class="lg-concepts">${L0.concepts.map((c, i) => { const d = docOf(c), cs = Lg().checks(c, d);
+        return `<article class="lg-concept ${i === L0.selected ? 'on' : ''}"><button type="button" class="lg-pick" data-lg="select" data-index="${i}" aria-pressed="${i === L0.selected}" aria-label="Select concept ${i + 1}"><div class="lg-canvas">${svgImg(d)}</div></button>
+        <p class="small"><b>Concept ${i + 1}</b> — ${esc(Lg().describe(c))}</p>${checkSummary(cs)}<div class="row"><button data-lg="select" data-index="${i}">Select</button><button class="primary" data-lg="edit" data-index="${i}">✎ Open in editor</button></div></article>`; }).join('')}</div>
+      ${sel() ? controls(sel()) : ''}
+      ${L0.history.length ? `<details><summary>Earlier concepts (${L0.history.length} set${L0.history.length > 1 ? 's' : ''}, edits kept)</summary><div class="lg-history">${L0.history.map((set, hi) => `<div class="row">${set.map((c, ci) => `<button class="lg-mini" data-lg="restore" data-h="${hi}" data-c="${ci}" title="${esc(Lg().describe(c))}">${svgImg(docOf(c))}</button>`).join('')}</div>`).join('')}</div></details>` : ''}
+      <details class="lg-adv"><summary>Advanced: batch run &amp; all 15 constructions</summary>
+        <div class="row" style="margin-top:10px"><label class="field" style="max-width:180px"><span>Batch size</span><select id="lgBatchN">${[20, 30, 40, 50].map((n) => `<option>${n}</option>`).join('')}</select></label><button data-lg="batch" class="primary">Run batch</button><button data-lg="cancel" ${batchRun ? '' : 'disabled'}>Cancel</button><span class="small" id="lgBatchStatus">${L0.batch.length ? `${L0.batch.length} distinct candidates (near-duplicates removed)` : ''}</span></div>
+        <progress id="lgProgress" max="100" value="0" style="width:100%;${batchRun ? '' : 'display:none'}"></progress>
+        <div class="lg-grid" id="lgBatch">${L0.batch.map((c, i) => batchTile(c, i)).join('')}</div>
+        <h3>All 15 supplied constructions</h3><div class="lg-grid">${Lg().REFERENCE_FRAMES.map((f) => refTile(f)).join('')}</div>
+      </details></section>`;
+  }
+  const batchTile = (c, i) => `<div class="lg-tile">${svgImg(docOf(c))}<small>${esc(Lg().describe(c))}</small><div class="row"><button data-lg="useBatch" data-index="${i}">Use</button><button data-lg="retry" data-index="${i}" title="Regenerate this item">↻</button></div></div>`;
+  function refSpec(f) {
+    const s = sel() || { ...ls().input, style: 'Bold', typography: 'sans', palette: 0 }, map = { 'folded-ribbon': ['integrated', 'folded'], 'interwoven-initials': ['integrated', 'interwoven'], 'modular-blocks': ['modular', 'modular-blocks'], compass: ['letter-icon', 'compass'], 'negative-space': ['negative', 'negative-space'] };
+    const [construction, frame] = map[f] || ['enclosed', f];
+    return { ...ls().input, type: 'lettermark', construction, frame, style: s.style || 'Bold', typography: s.typography || 'sans', palette: s.palette || 0, edges: 'original', overrides: {}, extras: [] };
+  }
+  const refTile = (f) => `<div class="lg-tile">${svgImg(docOf(refSpec(f)))}<small>${esc(Lg().FRAMES[f].name)}</small><button data-lg="useRef" data-frame="${f}">Use</button></div>`;
+
+  function step3(s, d) {
+    const pal = Lg().palette(s), cs = Lg().checks(s, d), v = Lg().variants(s, d), tf = Lg().STYLES[s.style] || Lg().STYLES.Editorial;
+    const lettersLayer = d.layers.find((l) => l.key === 'letters') || d.layers.find((l) => l.key === 'name');
+    const fonts = [...new Set([...S.FONT_FAMILIES, 'Space Mono'])];
+    return `<section class="card stack" aria-labelledby="lg3"><div class="row between"><h2 id="lg3">3 · Edit &amp; export</h2><div class="row"><button data-lg="undo" ${undo.length ? '' : 'disabled'}>↶ Undo</button><button data-lg="reset">Reset edits</button><button class="primary" data-lg="save">💾 Save revision</button></div></div>
+      <p class="small">${esc(Lg().describe(s))}${state.selectedProduct && current()?.config?.logoStudio ? ` · saved as product “${esc(current().config.brand)}” (${current().versions.length} revisions)` : ''}</p>
+      <div class="lg-edit">
+        <div>${editing ? '<div id="lgEditor"></div>' : `<div class="lg-stage">${svgImg(d)}</div><div class="row"><button class="primary" data-lg="edit" data-index="${ls().selected}">✎ Edit layers in the native editor</button></div>`}</div>
+        <div class="stack lg-quick">
+          <label class="field"><span>Letters / initials</span><input data-lg-letters value="${esc(Lg().deriveLetters(s.name, s.letters))}" maxlength="3" aria-describedby="lgLettersHelp"><small id="lgLettersHelp" class="small">Integrated and cut-out geometry is recomputed from the new letters.</small></label>
+          <label class="field"><span>Font</span><select data-lg-select="font"><option value="">Style default (${esc((tf[s.typography || 'sans'] || tf.sans)[0])})</option>${fonts.map((f) => `<option ${f === s.font ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
+          <label class="field"><span>Letter spacing</span><input type="range" min="-0.05" max="0.3" step="0.01" data-lg-range="ls" value="${s.ls ?? tf.ls}"></label>
+          <div class="field"><span>Colours (override)</span><div class="row">${[['letter', 'Text', lettersLayer && (lettersLayer.cutOnly ? pal.ink : lettersLayer.color || lettersLayer.stroke || pal.ink)], ['symbol', 'Symbol', pal.symbol], ['accent', 'Accent', pal.accent], ['background', 'Background', pal.background]].map(([k, label, val]) => `<label class="lg-color">${label}<input type="color" data-lg-color="${k}" value="${S.isHex(val) ? val : '#000000'}"></label>`).join('')}</div></div>
+          <ul class="lg-checks" aria-label="Quality checks">${cs.map(checkRow).join('')}<li class="lg-check" id="lgPixelCheck">Measuring pixel balance…</li></ul>
+        </div>
+      </div>
+      <h3>Previews</h3><div class="lg-previews">${previews(s, d).map(([n, pd]) => `<figure><div class="lg-pv" style="background:${pd.bg}">${svgImg({ ...pd })}</div><figcaption>${n}</figcaption></figure>`).join('')}
+        <figure><div class="lg-sizes"><span>${svgImg(v.icon, '', 'width:16px;height:16px')}<small>16 px</small></span><span>${svgImg(v.icon, '', 'width:32px;height:32px')}<small>32 px</small></span><span class="lg-card">${svgImg(v.horizontal, '', 'width:96px;height:auto')}<small>Business card (3.5 × 2 in)</small></span></div><figcaption>Small sizes</figcaption></figure></div>
+      <h3>Layouts</h3><div class="lg-variants">${['horizontal', 'stacked', 'icon'].map((k) => `<figure><div class="lg-canvas">${svgImg(v[k])}</div><figcaption>${{ horizontal: 'Horizontal', stacked: 'Stacked', icon: 'Compact icon' }[k]} <button data-lg="dlVariant" data-k="${k}">↓ SVG</button></figcaption></figure>`).join('')}</div>
+      <details class="lg-adv" ${Object.keys(mocks).length ? 'open' : ''}><summary>Stationery mockups (optional) — business card, letterhead, envelope</summary>
+        <div class="row" style="margin-top:10px"><button data-lg="mockups" class="primary">Render with this revision</button></div><div class="lg-mocks" id="lgMocks"></div></details>
+      <h3>Export</h3><div class="row"><label class="field" style="max-width:220px"><span>Background</span><select id="lgBg"><option value="transparent">Transparent</option><option value="white">White</option><option value="dark">Dark</option><option value="custom">Custom…</option></select></label><input type="color" id="lgBgCustom" value="${pal.background}" aria-label="Custom background colour"></div>
+      <div class="row"><button data-lg="exportSvg">Editable SVG master</button><button data-lg="exportPng">Web transparent PNG</button><button data-lg="exportJpg">Light-background JPEG</button><button data-lg="exportBgPng">PNG with chosen background</button><button class="primary" data-lg="kit">⬇ Export Logo Kit (ZIP)</button></div>
+      <p class="small">The kit holds the editable SVG master, transparent and background PNGs, a solid JPEG, palette.json, all three layouts, the Canva PPTX and any stationery mockups you rendered — all from this exact revision.</p></section>`;
+  }
+
+  // ---------- after render: editor, pixel check, mock canvases ----------
+  async function mounted() {
+    const s = sel(); if (!s) return;
+    if (editing && $('#lgEditor')) {
+      S.Editor.mount($('#lgEditor'), docOf(s), {
+        palette: undefined,
+        onChange: (d) => { const before = sel(), next = Lg().absorb(before, d); setSel(next); if (next.letters !== before.letters || next.name !== before.name) { render(); } },
+        onDone: () => { editing = false; save(); render(); },
+        onReset: () => { setSel({ ...sel(), overrides: {}, extras: [] }); render(); },
+        onPhotoRequest: (cb) => photoDialog(cb),
+      });
+    }
+    pixelCheck(s);
+    if (Object.keys(mocks).length) drawMocks();
+  }
+  async function pixelCheck(s) {
+    const el = $('#lgPixelCheck'); if (!el) return;
+    try {
+      const d = docOf(s), c = await S.toCanvas({ ...d, bg: null }, 120 / Math.max(d.w, d.h)), x = c.getContext('2d'), px = x.getImageData(0, 0, c.width, c.height).data;
+      let sx = 0, sy = 0, n = 0;
+      for (let y = 0; y < c.height; y++) for (let i = 0; i < c.width; i++) { const a = px[(y * c.width + i) * 4 + 3]; if (a > 20) { sx += i * a; sy += y * a; n += a; } }
+      const off = n ? Math.hypot(sx / n / c.width - 0.5, sy / n / c.height - 0.5) : 0;
+      el.className = 'lg-check ' + (off <= 0.05 ? 'pass' : 'warn');
+      el.innerHTML = `<span aria-hidden="true">${off <= 0.05 ? '✓' : '!'}</span> Optical balance (ink centroid) <small>${(off * 100).toFixed(1)}% off centre</small>`;
+    } catch { el.textContent = ''; }
+  }
+  const INFO = (s) => ({ person: 'Jordan Avery', role: 'Founder & Principal', email: `hello@${slug(s.name || 'studio').replace(/-/g, '')}.com`, phone: '+1 (555) 010-2030', web: `www.${slug(s.name || 'studio').replace(/-/g, '')}.com`, address: '24 Foundry Lane, Springfield' });
+  async function renderMocks() {
+    const s = sel(), d = docOf(s), v = Lg().variants(s, d), pal = Lg().palette(s);
+    const o = { logo: v.horizontal, icon: v.icon, pal, name: s.name, info: INFO(s) };
+    mocks = { 'business-card': await S.stationery.businessCard(o), letterhead: await S.stationery.letterhead(o), envelope: await S.stationery.envelope(o), revision: Lg().sig(s) + JSON.stringify(s.overrides || {}) };
+    drawMocks();
+  }
+  function drawMocks() {
+    const host = $('#lgMocks'); if (!host) return;
+    host.replaceChildren();
+    for (const k of ['business-card', 'letterhead', 'envelope']) {
+      if (!mocks[k]) continue;
+      const fig = document.createElement('figure'), img = document.createElement('img');
+      img.src = mocks[k].toDataURL('image/png'); img.alt = `${k.replace('-', ' ')} mockup`; img.style.width = '100%'; img.style.borderRadius = '12px';
+      const cap = document.createElement('figcaption'); cap.innerHTML = `${k.replace('-', ' ')} <button data-lg="dlMock" data-k="${k}">↓ PNG</button>`;
+      fig.append(img, cap); host.append(fig);
+    }
+  }
+
+  // ---------- exports ----------
+  const bgChoice = () => { const v = $('#lgBg')?.value || 'transparent'; return v === 'white' ? '#ffffff' : v === 'dark' ? DARK : v === 'custom' ? $('#lgBgCustom').value : null; };
+  const masterSvg = (s, d, bg = null) => Studio.svg({ ...d, bg }, { embedFonts: true, metadata: JSON.stringify({ generator: 'Signaldesk Logo Studio', spec: { ...s } }) });
+  async function pngBytes(d, bg, size = 960, type = 'image/png') {
+    const c = await S.toCanvas({ ...d, bg }, size / Math.max(d.w, d.h));
+    return new Uint8Array(await (await new Promise((ok) => c.toBlob(ok, type, 0.94))).arrayBuffer());
+  }
+  async function kit(b) {
+    const s = sel(), d = docOf(s), name = slug(s.name || 'logo'), bg = bgChoice() || '#ffffff', v = Lg().variants(s, d), files = [];
+    files.push({ name: 'logo-transparent.svg', content: masterSvg(s, d) }, { name: 'logo-transparent.png', content: await pngBytes(d, null) },
+      { name: 'logo-with-background.svg', content: masterSvg(s, d, bg) }, { name: 'logo-with-background.png', content: await pngBytes(d, bg) },
+      { name: 'logo-with-background.jpg', content: await pngBytes(d, bg, 960, 'image/jpeg') },
+      { name: 'palette.json', content: JSON.stringify(Lg().paletteJson(s, d), null, 2) });
+    for (const k of ['horizontal', 'stacked', 'icon']) files.push({ name: `layouts/${name}-${k}.svg`, content: Studio.svg(v[k], { embedFonts: true }) }, { name: `layouts/${name}-${k}.png`, content: await pngBytes(v[k], null, 1200) });
+    files.push({ name: `canva/${name}-logo.pptx`, content: Studio.pptx(d) });
+    if (mocks.revision === Lg().sig(s) + JSON.stringify(s.overrides || {})) for (const k of ['business-card', 'letterhead', 'envelope']) if (mocks[k]) files.push({ name: `mockups/${name}-${k}.png`, content: new Uint8Array(await (await new Promise((ok) => mocks[k].toBlob(ok, 'image/png'))).arrayBuffer()) });
+    files.push({ name: 'README.txt', content: `${s.name} — logo kit (${Lg().describe(s)})\n\nlogo-transparent.svg  editable master (live text + vector paths; open in Illustrator, Figma, Inkscape or re-open in Signaldesk)\nlogo-transparent.png  960 px, real transparency (cut-outs stay transparent)\nlogo-with-background.*  same geometry on ${bg}\npalette.json  exact HEX values of this revision\nlayouts/  horizontal, stacked and compact icon\ncanva/  PPTX for Canva → Import (cut-out letters shown in the background colour there)\nmockups/  stationery renders of this revision (if rendered)\n\nFonts are free Google Fonts.` });
+    download(`${name}-logo-kit.zip`, zip(files));
+  }
+
+  // ---------- actions ----------
+  function generate(more) {
+    const L0 = ls();
+    if (more && L0.concepts.length) { L0.history.unshift(L0.concepts.map((c) => JSON.parse(JSON.stringify(c)))); L0.history = L0.history.slice(0, 8); }
+    const next = Lg().concepts({ ...L0.input, seed: (L0.history.length || 0) }, more ? L0.shown : []);
+    if (!next.length) { toast('No more distinct concepts for this input — try another type or construction'); return; }
+    L0.concepts = next; L0.selected = 0; L0.shown = [...new Set([...(L0.shown || []), ...next.map(Lg().sig)])];
+    undo = []; mocks = {}; editing = false; save(); render();
+  }
+  async function runBatch(n) {
+    const L0 = ls(), all = Lg().batch({ ...L0.input }, n * 2); // extra pool so removed near-duplicates are replaced
+    batchRun = { cancel: false }; L0.batch = []; render();
+    const grid = $('#lgBatch'), prog = $('#lgProgress'), st = $('#lgBatchStatus'), hashes = [];
+    prog.style.display = ''; let removed = 0;
+    for (let i = 0; i < all.length; i++) {
+      if (L0.batch.length >= n) break;
+      if (batchRun.cancel) { st.textContent = `Cancelled after ${L0.batch.length} candidates`; break; }
+      // visual near-duplicate check on a tiny render
+      const d = docOf(all[i]), c = await S.toCanvas({ ...d, bg: '#ffffff' }, 16 / Math.max(d.w, d.h)), px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      const h = []; for (let p = 0; p < px.length; p += 4) h.push((px[p] + px[p + 1] + px[p + 2]) / 3 > 180 ? 0 : 1);
+      if (hashes.some((o) => o.length === h.length && o.reduce((a, v, j) => a + (v !== h[j]), 0) < h.length * 0.04 && L0.batch[hashes.indexOf(o)].palette === all[i].palette)) { removed++; continue; }
+      hashes.push(h); L0.batch.push(all[i]);
+      grid.insertAdjacentHTML('beforeend', batchTile(all[i], L0.batch.length - 1));
+      prog.value = Math.round((L0.batch.length / n) * 100); st.textContent = `${L0.batch.length}/${n} · ${removed} near-duplicates removed`;
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    batchRun = null; save(); prog.style.display = 'none';
+    const cancelBtn = document.querySelector('[data-lg="cancel"]'); if (cancelBtn) cancelBtn.disabled = true;
+  }
+  function saveRevision() {
+    const L0 = ls(), s = sel();
+    let p = current();
+    if (!p || !p.config.logoStudio) {
+      p = { id: uid(), created: date(), updated: date(), config: { ...structuredClone(defaults), category: 'logo', brand: s.name }, versions: [], canva: '' };
+      state.products.push(p); state.selectedProduct = p.id;
+    }
+    const cfgBackup = state.config;
+    state.config = { ...p.config, brand: s.name, logoStudio: structuredClone(L0) };
+    snapshot(p);
+    p.versions[p.versions.length - 1].label = Lg().describe(s);
+    state.config = cfgBackup; save(); render(); toast('Revision saved — reopen it any time from the Library');
+  }
+
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.dataset.lgInput) {
+      const L0 = ls(); L0.input[t.dataset.lgInput] = t.value; save();
+      if (t.dataset.lgInput === 'type') render();
+    }
+    if (t.dataset.lgRange && sel()) { setSel(Lg().change(sel(), { [t.dataset.lgRange]: +t.value }), false); refreshStage(); }
+    if (t.dataset.lgColor && sel()) { const s = sel(); setSel({ ...s, colors: { ...(s.colors || {}), [t.dataset.lgColor]: t.value }, overrides: stripColor(s.overrides, t.dataset.lgColor) }, false); refreshStage(); }
+  });
+  // colour overrides from the quick controls replace manual colour edits of that role
+  function stripColor(ov, role) {
+    const out = {}; for (const [k, v] of Object.entries(ov || {})) { const o = { ...v }; const isLetter = /^(letters|letter-|glyph-|name)/.test(k), isSym = /^(frame|symbol|icon-|fold-a|arch|abs-)/.test(k);
+      if ((role === 'letter' && isLetter) || (role === 'symbol' && isSym) || (role === 'accent' && !isLetter && !isSym)) { delete o.fill; delete o.color; delete o.stroke; }
+      if (Object.keys(o).length) out[k] = o; } return out;
+  }
+  let stageTimer;
+  function refreshStage() { clearTimeout(stageTimer); stageTimer = setTimeout(() => { if (!editing) render(); }, 180); }
+  document.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.lgSelect && sel()) { setSel(Lg().change(sel(), { [t.dataset.lgSelect]: t.value })); render(); }
+    if (t.hasAttribute('data-lg-letters') && sel()) { const v = t.value.trim(); if (!v) return; setSel(Lg().change(sel(), { letters: v })); ls().input.letters = v; render(); }
+  });
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-lg],[data-lg-set]'); if (!b) return;
+    const L0 = ls(), a = b.dataset.lg;
+    if (b.dataset.lgSet) { const k = b.dataset.lgSet, val = k === 'palette' ? +b.dataset.value : b.dataset.value || (k === 'symbol' ? null : b.dataset.value); let patch = { [k]: val };
+      if (k === 'construction') patch.frame = Lg().framesFor(val).find((f) => f === sel().frame) || (val === 'integrated' && Lg().guidance(sel()).folded ? 'folded' : Lg().framesFor(val)[0]);
+      if (k === 'palette') patch.colors = {};
+      setSel(Lg().change(sel(), patch)); render(); return; }
+    if (a === 'generate') generate(false);
+    else if (a === 'more') generate(true);
+    else if (a === 'select') { L0.selected = +b.dataset.index; undo = []; mocks = {}; editing = false; save(); render(); }
+    else if (a === 'edit') { L0.selected = +b.dataset.index; editing = true; save(); render(); $('#lgEditor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    else if (a === 'restore') { const c = L0.history[+b.dataset.h][+b.dataset.c]; L0.history.unshift(L0.concepts); L0.concepts = [JSON.parse(JSON.stringify(c)), ...L0.concepts.filter((x) => Lg().sig(x) !== Lg().sig(c))].slice(0, 3); L0.selected = 0; save(); render(); }
+    else if (a === 'undo') { const prev = undo.pop(); if (prev) { L0.concepts[L0.selected] = JSON.parse(prev); mocks = {}; save(); render(); } }
+    else if (a === 'reset') { if (confirm('Remove your manual edits from this concept?')) { setSel({ ...sel(), overrides: {}, extras: [], colors: {} }); render(); } }
+    else if (a === 'save') saveRevision();
+    else if (a === 'batch') runBatch(+$('#lgBatchN').value);
+    else if (a === 'cancel') { if (batchRun) batchRun.cancel = true; }
+    else if (a === 'useBatch') { L0.concepts[L0.selected] = JSON.parse(JSON.stringify(L0.batch[+b.dataset.index])); mocks = {}; save(); render(); }
+    else if (a === 'retry') { const i = +b.dataset.index, cur = L0.batch[i], pool = Lg().candidates(L0.input).filter((c) => !L0.batch.some((x) => Lg().sig(x) === Lg().sig(c))); if (pool[0]) { const { score, ...sp } = pool[0]; L0.batch[i] = { ...sp, overrides: {}, extras: [] }; save(); render(); document.querySelector('.lg-adv')?.setAttribute('open', ''); } else toast('No more distinct candidates'); }
+    else if (a === 'useRef') { L0.concepts[L0.selected] = refSpec(b.dataset.frame); mocks = {}; save(); render(); }
+    else if (a === 'mockups') { b.disabled = true; b.textContent = 'Rendering…'; await renderMocks(); b.disabled = false; b.textContent = 'Re-render with this revision'; }
+    else if (a === 'dlMock') mocks[b.dataset.k].toBlob((bl) => download(`${slug(sel().name)}-${b.dataset.k}.png`, bl, 'image/png'));
+    else if (a === 'dlVariant') { const s = sel(); download(`${slug(s.name)}-${b.dataset.k}.svg`, Studio.svg(Lg().variants(s, docOf(s))[b.dataset.k], { embedFonts: true }), 'image/svg+xml'); }
+    else if (a === 'exportSvg') { const s = sel(); download(`${slug(s.name)}-logo.svg`, masterSvg(s, docOf(s), bgChoice()), 'image/svg+xml'); }
+    else if (a === 'exportPng') { const s = sel(); download(`${slug(s.name)}-logo-transparent.png`, new Blob([await pngBytes(docOf(s), null)], { type: 'image/png' }), 'image/png'); }
+    else if (a === 'exportBgPng') { const s = sel(); download(`${slug(s.name)}-logo.png`, new Blob([await pngBytes(docOf(s), bgChoice())], { type: 'image/png' }), 'image/png'); }
+    else if (a === 'exportJpg') { const s = sel(); download(`${slug(s.name)}-logo.jpg`, new Blob([await pngBytes(docOf(s), bgChoice() || '#ffffff', 960, 'image/jpeg')], { type: 'image/jpeg' }), 'image/jpeg'); }
+    else if (a === 'kit') { b.disabled = true; const t = b.textContent; b.textContent = 'Packing…'; try { await kit(b); } finally { b.disabled = false; b.textContent = t; } }
+  });
+
+  root.LogoUI = { view, mounted, state: ls, open: (logoState) => { state.logo = structuredClone(logoState); undo = []; mocks = {}; editing = false; } };
+})(typeof window !== 'undefined' ? window : globalThis);

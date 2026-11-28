@@ -64,6 +64,7 @@
       const adj = Math.min(50000, Math.round((l.radius / Math.max(1, Math.min(l.w, l.h))) * 100000));
       return `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${adj}"/></a:avLst></a:prstGeom>`;
     }
+    if (l.type === 'path' && S.paths) return S.paths.custGeom(l, Math.max(e(l.w), 1), Math.max(e(l.h), 1));
     if (l.type === 'poly') {
       const W = Math.max(e(l.w), 1), Hh = Math.max(e(l.h), 1);
       const pts = l.pts.map(([px, py]) => `<a:pt x="${Math.round(px * W)}" y="${Math.round(py * Hh)}"/>`);
@@ -116,7 +117,10 @@
     const d = k < 1 ? { ...doc, w: doc.w * k, h: doc.h * k, layers: S.place(doc.layers, { x: 0, y: 0, w: doc.w, h: doc.h }, { x: 0, y: 0, w: doc.w * k, h: doc.h * k }) } : doc;
     const media = [], slideRels = [['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml']];
     let id = 2;
-    const shapes = d.layers.filter((l) => !l.hidden).map((l) => {
+    // PowerPoint/Canva have no live cut-outs: show cut-out letters in the background colour instead
+    const bgSolid = typeof d.bg === 'string' ? d.bg : '#ffffff';
+    const shapes = d.layers.filter((l) => !l.hidden).map((l0) => {
+      const l = l0.cut && l0.cutOnly ? { ...l0, color: bgSolid, fill: l0.fill ? bgSolid : l0.fill, stroke: l0.stroke ? bgSolid : l0.stroke, name: (l0.name || 'Letters') + ' (cut-out)' } : l0;
       if (l.type === 'text') return text(l, id++);
       if (l.type === 'line') return connector(l, id++);
       if (l.type === 'image') {
