@@ -13,6 +13,7 @@ const status = await import('../api/canva/status.js');
 const logout = await import('../api/canva/logout.js');
 const design = await import('../api/canva/design.js');
 const exp = await import('../api/canva/export.js');
+const imp = await import('../api/canva/import.js');
 
 const ORIGIN = 'https://app.example';
 const SECRET = process.env.SESSION_SECRET;
@@ -256,4 +257,31 @@ test('missing configuration is reported clearly', async () => {
   } finally {
     process.env.CANVA_CLIENT_SECRET = saved;
   }
+});
+
+const PPTX_BYTES = Buffer.concat([Buffer.from('PK\x03\x04', 'binary'), Buffer.alloc(200, 7)]);
+
+test('import sends the PPTX to the design import API and returns the editable design', async () => {
+  on('POST', '/imports', (c) => {
+    assert.equal(c.headers.get('content-type'), 'application/octet-stream');
+    const meta = JSON.parse(c.headers.get('import-metadata'));
+    assert.equal(Buffer.from(meta.title_base64, 'base64').toString(), 'Form & Field — Logo');
+    assert.equal(meta.mime_type, 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+    assert.ok(Buffer.from(c.body).equals(PPTX_BYTES));
+    return [200, { job: { id: 'imp1', status: 'in_progress' } }];
+  });
+  on('GET', '/imports/imp1', () => [200, { job: { id: 'imp1', status: 'success', result: { designs: [{ id: 'DIMP', title: 'Form & Field — Logo', urls: { edit_url: 'https://www.canva.com/design/DIMP/edit' } }] } } }]);
+  const res = await imp.POST(req(`/api/canva/import?title=${encodeURIComponent('Form & Field — Logo')}`, { method: 'POST', cookie: sessionCookies(), body: PPTX_BYTES, headers: { origin: ORIGIN } }));
+  const body = await res.json();
+  assert.equal(res.status, 200, JSON.stringify(body));
+  assert.equal(body.design.id, 'DIMP');
+  assert.equal(body.design.editUrl, 'https://www.canva.com/design/DIMP/edit');
+});
+
+test('import rejects non-PPTX bodies and failed jobs', async () => {
+  assert.equal((await imp.POST(req('/api/canva/import', { method: 'POST', cookie: sessionCookies(), body: Buffer.from('hello') }))).status, 415);
+  on('POST', '/imports', () => [200, { job: { id: 'imp2', status: 'failed', error: { code: 'invalid_file', message: 'Unsupported file' } } }]);
+  const res = await imp.POST(req('/api/canva/import', { method: 'POST', cookie: sessionCookies(), body: PPTX_BYTES }));
+  assert.equal(res.status, 502);
+  assert.equal((await res.json()).error.code, 'invalid_file');
 });

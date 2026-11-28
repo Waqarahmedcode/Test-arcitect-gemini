@@ -11,6 +11,35 @@ through the [Canva Connect APIs](https://www.canva.dev/docs/connect/).
 The artwork arrives in Canva as one image layer. Canva's API has no way to turn an SVG into
 separate editable layers, so add native Canva text and elements on top.
 
+## Design studio (layered, Canva-editable)
+
+Every visual product is generated as a **layered design** — separate text, shape, icon and photo
+layers — instead of a flat image (`public/studio/`):
+
+| Product | Files | Layout variants |
+|---|---|---|
+| Social media kit | square post, story, portrait carousel, link banner | Editorial split, Bold type, Photo card, Quote, Promo badge, Feature list |
+| Logo / brand kit (name-based) | primary, reversed, horizontal lockup, icon/favicon, brand sheet | Monogram, Abstract mark (unique per name), Emblem, Wordmark, Icon stack, Crest |
+| T-shirt designs | transparent print files (light + dark shirts, 4500×5400 PNG), front, dark and chest-logo mockups | Vintage badge, Bold stack, Retro sunset, Minimal line, Varsity, Streetwear |
+| Profile kit | profile picture, LinkedIn banner, YouTube banner, link-in-bio | Clean, Bold, Gradient |
+| Icon pack | sheet + 12 distinct icons (40-icon library built from editable shapes) | Soft tiles, Solid tiles, Badges, Plain glyphs |
+| Landing page / business / portfolio | layered page (nav, hero, features, about, testimonial, pricing, contact, footer), mobile hero, responsive `index.html` with FAQ | Split hero, Centered, Dark premium |
+| Poster, invitation, mockups | poster + square, card + story, framed poster + phone | 2–3 each |
+
+Variety comes from 12 palettes (+ custom accent), 10 Google-font pairings, a **Shuffle** button and
+keyword-matched icons (e.g. "coffee" → cup).
+
+- **✎ Edit layers** — in-app editor: select, drag, resize, edit text/font/size/colour, add text,
+  shapes, icons and photos, reorder, duplicate, delete, undo. Edits are saved per product.
+- **✦ Edit in Canva** — builds a PPTX in the browser and imports it with Canva's Design Import API
+  (`/api/canva/import`), so every element is editable in Canva. **Canva file (PPTX)** downloads the
+  same file for Canva → Import.
+- **Photos** — upload your own or search free CC0 / public-domain photos via Openverse
+  (`/api/images/search`, proxied by `/api/images/file`; other licences are refused).
+- **✦ Prompts & listing** — detailed AI prompts (hero image, design brief, copywriting, logo /
+  T-shirt / icon concepts) and a marketplace listing (title ≤140 chars, 13 tags, description).
+- **ZIP** — SVG, high-res PNG, Canva PPTX per design, `PROMPTS.md`, README and editable source.
+
 ## Layout
 
 ```
@@ -20,6 +49,9 @@ api/canva/callback.js  GET  → exchanges the code for tokens, stores them in en
 api/canva/status.js    GET  → { configured, connected, displayName }
 api/canva/design.js    POST → PNG body → upload asset → create design → { design.editUrl }
 api/canva/export.js    POST → { designId, format } → export job → { urls }
+api/canva/import.js    POST → PPTX body → design import job → editable Canva design
+api/images/*.js        CC0 / public-domain photo search and proxy (Openverse)
+public/studio/*.js     layered design engine: templates, renderers, PPTX, editor, prompts, HTML
 api/canva/logout.js    POST → revokes the token and clears cookies
 lib/                   shared helpers (cookie encryption, token refresh, job polling)
 test/                  node:test suite with a mocked Canva API (`npm test`)

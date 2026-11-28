@@ -1,0 +1,170 @@
+/* Signaldesk Studio — in-app layer editor.
+ * Click a layer to select it, drag to move, drag the corner handle to resize,
+ * and change text, fonts, colours, size, rotation and order in the side panel.
+ */
+(function (root) {
+  'use strict';
+  const S = root.Studio;
+  const esc = (s) => S.escXml(s);
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const solid = (f, fallback = '#888888') => (typeof f === 'string' && S.isHex(f) ? f : f && f.stops ? f.stops[0][1] : fallback);
+
+  function mount(host, initial, opts = {}) {
+    let doc = clone(initial), sel = null, history = [], dragging = null;
+    host.innerHTML = `<div class="sd-editor">
+      <div class="sd-toolbar" role="toolbar" aria-label="Design tools">
+        <button type="button" data-ed="text">＋ Text</button><button type="button" data-ed="rect">▭ Shape</button><button type="button" data-ed="circle">◯ Circle</button>
+        <button type="button" data-ed="icon">✦ Icon</button><button type="button" data-ed="photo">🖼 Photo</button>
+        <label class="sd-bg">Background <input type="color" data-ed="bg"></label>
+        <button type="button" data-ed="undo" title="Undo (Ctrl+Z)">↶ Undo</button><button type="button" data-ed="reset">Reset</button><button type="button" class="primary" data-ed="done">✓ Done</button>
+      </div>
+      <div class="sd-body"><div class="sd-canvas" tabindex="0" aria-label="Design canvas. Click a layer to select it; arrow keys move it."></div><aside class="sd-panel"></aside></div>
+    </div>`;
+    const canvas = host.querySelector('.sd-canvas'), panel = host.querySelector('.sd-panel');
+    const commit = (keepHistory = true) => { if (keepHistory) { history.push(JSON.stringify(doc)); if (history.length > 40) history.shift(); } opts.onChange && opts.onChange(clone(doc)); };
+    const snapshot = () => { history.push(JSON.stringify(doc)); if (history.length > 40) history.shift(); };
+    const layer = () => doc.layers.find((l) => l.id === sel);
+
+    function draw() { drawCanvas(); drawPanel(); }
+    function drawCanvas() {
+      canvas.innerHTML = S.svg(doc, { ids: true, cls: 'sd-svg' });
+      const svg = canvas.querySelector('svg');
+      svg.style.background = doc.bg ? '' : 'repeating-conic-gradient(#e7e7e7 0% 25%, #ffffff 0% 50%) 50% / 24px 24px';
+      const l = layer();
+      if (l) {
+        const ns = 'http://www.w3.org/2000/svg', k = doc.w / Math.max(svg.getBoundingClientRect().width || doc.w, 1);
+        const box = document.createElementNS(ns, 'rect');
+        const bx = Math.min(l.x, l.x + l.w), by = Math.min(l.y, l.y + l.h);
+        Object.entries({ x: bx, y: by, width: Math.abs(l.w) || 1, height: Math.abs(l.h) || 1, fill: 'none', stroke: '#2563eb', 'stroke-width': 2 * k, 'stroke-dasharray': `${6 * k} ${4 * k}`, 'pointer-events': 'none' }).forEach(([a, v]) => box.setAttribute(a, v));
+        if (l.rot) box.setAttribute('transform', `rotate(${l.rot} ${l.x + l.w / 2} ${l.y + l.h / 2})`);
+        const h = document.createElementNS(ns, 'rect'), hs = 14 * k;
+        Object.entries({ x: bx + Math.abs(l.w) - hs / 2, y: by + Math.abs(l.h) - hs / 2, width: hs, height: hs, fill: '#ffffff', stroke: '#2563eb', 'stroke-width': 2 * k, class: 'sd-handle', style: 'cursor:nwse-resize' }).forEach(([a, v]) => h.setAttribute(a, v));
+        svg.append(box, h);
+      }
+    }
+    function point(ev) {
+      const svg = canvas.querySelector('svg'), r = svg.getBoundingClientRect();
+      return { x: ((ev.clientX - r.left) / r.width) * doc.w, y: ((ev.clientY - r.top) / r.height) * doc.h };
+    }
+    canvas.addEventListener('pointerdown', (ev) => {
+      const target = ev.target.closest('[data-id], .sd-handle');
+      const p = point(ev);
+      if (target && target.classList.contains('sd-handle') && layer()) {
+        snapshot(); dragging = { mode: 'resize', start: p, orig: clone(layer()) };
+      } else if (target && target.dataset.id) {
+        sel = target.dataset.id;
+        const l = layer();
+        if (l && !l.locked) { snapshot(); dragging = { mode: 'move', start: p, orig: clone(l) }; }
+      } else { sel = null; }
+      canvas.setPointerCapture(ev.pointerId);
+      canvas.focus({ preventScroll: true });
+      draw();
+    });
+    canvas.addEventListener('pointermove', (ev) => {
+      if (!dragging) return;
+      const p = point(ev), l = layer(), o = dragging.orig, dx = p.x - dragging.start.x, dy = p.y - dragging.start.y;
+      if (!l) return;
+      if (dragging.mode === 'move') { l.x = Math.round(o.x + dx); l.y = Math.round(o.y + dy); }
+      else {
+        const nw = Math.max(8, o.w + dx), nh = Math.max(8, o.h + dy);
+        if (l.type === 'text') { l.w = Math.round(nw); l.h = Math.round(nh); }
+        else if (ev.shiftKey || l.type === 'image') { const k = Math.max(nw / o.w, nh / o.h); l.w = Math.round(o.w * k); l.h = Math.round(o.h * k); }
+        else { l.w = Math.round(nw); l.h = Math.round(nh); }
+      }
+      drawCanvas();
+    });
+    const endDrag = () => { if (dragging) { dragging = null; drawPanel(); commit(false); } };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('keydown', (ev) => {
+      const l = layer();
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); undo(); return; }
+      if (!l) return;
+      const step = ev.shiftKey ? 10 : 1, moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+      if (moves[ev.key]) { ev.preventDefault(); snapshot(); l.x += moves[ev.key][0]; l.y += moves[ev.key][1]; draw(); commit(false); }
+      if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); remove(); }
+    });
+
+    function field(label, html) { return `<label class="sd-field"><span>${label}</span>${html}</label>`; }
+    function drawPanel() {
+      const l = layer();
+      const list = `<div class="sd-layers"><b>Layers</b><ol>${[...doc.layers].reverse().map((x) => `<li><button type="button" data-pick="${x.id}" class="${x.id === sel ? 'on' : ''}">${{ text: 'T', rect: '▭', ellipse: '◯', poly: '△', line: '／', image: '🖼' }[x.type] || '•'} ${esc((x.name || x.type).slice(0, 26))}</button></li>`).join('')}</ol></div>`;
+      if (!l) { panel.innerHTML = `<p class="sd-hint">Select a layer on the design or in the list to edit it. Drag to move; drag the blue corner to resize (Shift keeps proportions).</p>${list}`; return; }
+      const fonts = S.FONT_FAMILIES.map((f) => `<option ${f === l.font ? 'selected' : ''}>${esc(f)}</option>`).join('');
+      let props = '';
+      if (l.type === 'text') props = field('Text', `<textarea data-p="text" rows="3">${esc(l.text)}</textarea>`) +
+        field('Font', `<select data-p="font">${fonts}</select>`) +
+        `<div class="sd-row">${field('Size', `<input type="number" min="4" max="1200" data-p="size" value="${Math.round(l.size)}">`)}${field('Weight', `<select data-p="weight">${[400, 500, 600, 700, 800, 900].map((w) => `<option ${+l.weight === w ? 'selected' : ''}>${w}</option>`).join('')}</select>`)}</div>` +
+        `<div class="sd-row">${field('Colour', `<input type="color" data-p="color" value="${solid(l.color)}">`)}${field('Align', `<select data-p="align">${['left', 'center', 'right'].map((a) => `<option ${l.align === a ? 'selected' : ''}>${a}</option>`).join('')}</select>`)}</div>` +
+        `<div class="sd-row">${field('Letter spacing', `<input type="number" step="0.5" data-p="ls" value="${l.ls || 0}">`)}${field('Line height', `<input type="number" step="0.05" min="0.6" max="3" data-p="lh" value="${l.lh || 1.15}">`)}</div>`;
+      else if (l.type === 'image') props = `<button type="button" data-ed="replace">Replace photo</button>` + field('Shape', `<select data-p="shape"><option value="">Rectangle</option><option value="ellipse" ${l.shape === 'ellipse' ? 'selected' : ''}>Circle</option></select>`) +
+        field('Corner radius', `<input type="number" min="0" data-p="radius" value="${Math.round(l.radius || 0)}">`) + (l.credit ? `<p class="sd-hint">${esc(l.credit)}</p>` : '');
+      else if (l.type === 'line') props = `<div class="sd-row">${field('Colour', `<input type="color" data-p="stroke" value="${solid(l.stroke)}">`)}${field('Width', `<input type="number" min="1" data-p="sw" value="${Math.round(l.sw || 2)}">`)}</div>`;
+      else props = `<div class="sd-row">${field(l.fill && l.fill.stops ? 'Gradient start' : 'Fill', `<input type="color" data-p="fill" value="${solid(l.fill, '#ffffff')}">`)}${l.fill && l.fill.stops ? field('Gradient end', `<input type="color" data-p="fill2" value="${solid({ stops: [[0, l.fill.stops[l.fill.stops.length - 1][1]]] })}">`) : field('Outline', `<input type="color" data-p="stroke" value="${solid(l.stroke, '#000000')}">`)}</div>` +
+        (l.type === 'rect' ? field('Corner radius', `<input type="number" min="0" data-p="radius" value="${Math.round(l.radius || 0)}">`) : '') +
+        `<label class="sd-check"><input type="checkbox" data-p="nofill" ${l.fill ? '' : 'checked'}> No fill</label>`;
+      panel.innerHTML = `<div class="sd-props"><b>${esc(l.name || l.type)}</b>${props}
+        <div class="sd-row">${['x', 'y', 'w', 'h'].map((k) => field(k.toUpperCase(), `<input type="number" data-p="${k}" value="${Math.round(l[k])}">`)).join('')}</div>
+        <div class="sd-row">${field('Rotate °', `<input type="number" data-p="rot" value="${Math.round(l.rot || 0)}">`)}${field('Opacity %', `<input type="number" min="0" max="100" data-p="opacity" value="${Math.round((l.opacity ?? 1) * 100)}">`)}</div>
+        <div class="sd-actions"><button type="button" data-ed="front" title="Bring forward">⬆ Forward</button><button type="button" data-ed="back" title="Send backward">⬇ Back</button><button type="button" data-ed="dup">⧉ Duplicate</button><button type="button" class="danger" data-ed="delete">✕ Delete</button></div></div>${list}`;
+    }
+    panel.addEventListener('focusin', (ev) => { if (ev.target.dataset.p) snapshot(); });
+    panel.addEventListener('input', (ev) => {
+      const k = ev.target.dataset.p, l = layer();
+      if (!k || !l) return;
+      let v = ev.target.type === 'number' ? parseFloat(ev.target.value) : ev.target.value;
+      if (ev.target.type === 'number' && !Number.isFinite(v)) return;
+      if (k === 'opacity') l.opacity = Math.max(0, Math.min(1, v / 100));
+      else if (k === 'fill') l.fill = l.fill && l.fill.stops ? { ...l.fill, stops: [[0, v], ...l.fill.stops.slice(1)] } : v;
+      else if (k === 'fill2') l.fill = { ...l.fill, stops: [...l.fill.stops.slice(0, -1), [1, v]] };
+      else if (k === 'nofill') l.fill = ev.target.checked ? null : '#cccccc';
+      else if (k === 'weight') l.weight = +v;
+      else if (k === 'shape') l.shape = v || undefined;
+      else l[k] = v;
+      if (k === 'text') l.name = String(v).slice(0, 24) || 'Text';
+      drawCanvas(); commit(false);
+      if (k === 'nofill' || k === 'shape') drawPanel();
+    });
+    panel.addEventListener('click', (ev) => { const b = ev.target.closest('[data-pick]'); if (b) { sel = b.dataset.pick; draw(); } });
+    host.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button[data-ed]');
+      if (!b) return;
+      const a = b.dataset.ed, m = Math.min(doc.w, doc.h);
+      const add = (l) => { snapshot(); doc.layers.push(l); sel = l.id; draw(); commit(false); };
+      if (a === 'text') add(S.L.text('Your text here', doc.w * 0.1, doc.h * 0.4, doc.w * 0.8, m * 0.12, { size: Math.round(m * 0.07), font: S.FONT_PAIRS[0].h, weight: 700, color: '#111111', name: 'Text' }));
+      else if (a === 'rect') add(S.L.rect(doc.w * 0.35, doc.h * 0.35, m * 0.3, m * 0.3, '#2563eb', { radius: m * 0.03, name: 'Rectangle' }));
+      else if (a === 'circle') add(S.L.circle(doc.w / 2, doc.h / 2, m * 0.15, '#f59e0b', { name: 'Circle' }));
+      else if (a === 'icon') pickIcon((name) => { snapshot(); const layers = S.iconLayers(name, doc.w / 2 - m * 0.1, doc.h / 2 - m * 0.1, m * 0.2, { main: '#111111', accent: '#f59e0b', cut: typeof doc.bg === 'string' ? doc.bg : '#ffffff' }, name); doc.layers.push(...layers); sel = layers[0].id; draw(); commit(false); });
+      else if (a === 'photo' || a === 'replace') opts.onPhotoRequest && opts.onPhotoRequest((p) => {
+        snapshot();
+        const l = layer();
+        if (a === 'replace' && l && l.type === 'image') Object.assign(l, { src: p.src, iw: p.iw, ih: p.ih, credit: p.credit });
+        else { const w = m * 0.5, h = (w * p.ih) / p.iw; const n = S.L.image(p.src, doc.w / 2 - w / 2, doc.h / 2 - h / 2, w, h, { iw: p.iw, ih: p.ih, radius: m * 0.02, credit: p.credit }); doc.layers.push(n); sel = n.id; }
+        draw(); commit(false);
+      });
+      else if (a === 'undo') undo();
+      else if (a === 'reset') { if (confirm('Reset this design to the generated template? Your edits to it will be lost.')) { opts.onReset && opts.onReset(); } }
+      else if (a === 'done') opts.onDone && opts.onDone();
+      else if (a === 'delete') remove();
+      else if (a === 'dup') { const l = layer(); if (l) add({ ...clone(l), id: S.lid(), x: l.x + m * 0.03, y: l.y + m * 0.03, name: (l.name || l.type) + ' copy' }); }
+      else if (a === 'front' || a === 'back') { const i = doc.layers.findIndex((l) => l.id === sel), j = a === 'front' ? i + 1 : i - 1; if (i >= 0 && j >= 0 && j < doc.layers.length) { snapshot(); [doc.layers[i], doc.layers[j]] = [doc.layers[j], doc.layers[i]]; draw(); commit(false); } }
+    });
+    const bgInput = host.querySelector('[data-ed="bg"]');
+    bgInput.value = solid(doc.bg, '#ffffff');
+    bgInput.addEventListener('focus', snapshot);
+    bgInput.addEventListener('input', () => { doc.bg = bgInput.value; draw(); commit(false); });
+    function remove() { const i = doc.layers.findIndex((l) => l.id === sel); if (i >= 0) { snapshot(); doc.layers.splice(i, 1); sel = null; draw(); commit(false); } }
+    function undo() { const prev = history.pop(); if (prev) { doc = JSON.parse(prev); if (!layer()) sel = null; draw(); commit(false); } }
+    function pickIcon(cb) {
+      const d = document.createElement('dialog');
+      d.className = 'sd-dialog';
+      d.innerHTML = `<form method="dialog"><div class="row between"><h2>Add an icon</h2><button value="cancel" aria-label="Close">×</button></div><div class="sd-icons">${S.ICON_NAMES.map((n) => `<button value="${n}" title="${n}">${S.svg({ w: 100, h: 100, bg: null, layers: S.iconLayers(n, 0, 0, 100, { main: '#1f2937', accent: '#f59e0b', cut: '#ffffff' }) })}<span>${n}</span></button>`).join('')}</div></form>`;
+      document.body.append(d);
+      d.addEventListener('close', () => { if (d.returnValue && d.returnValue !== 'cancel') cb(d.returnValue); d.remove(); });
+      d.showModal();
+    }
+    draw();
+    return { get doc() { return clone(doc); }, redraw: draw };
+  }
+  S.Editor = { mount };
+})(typeof window !== 'undefined' ? window : globalThis);
