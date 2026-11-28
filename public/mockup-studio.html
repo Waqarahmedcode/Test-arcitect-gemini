@@ -1,0 +1,78 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mockup Studio · Signaldesk</title><style>body{margin:2rem auto;padding:0 1rem;max-width:60rem;font:16px system-ui;color:#172621;background:#f6f5f0}a{color:#17614c}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:2rem}label{display:block;margin:.8rem 0}input,select,button{max-width:100%;font:inherit}canvas{display:block;width:100%;height:auto;border-radius:12px;background:#e3e4df}button{padding:.6rem 1rem}</style>
+<a href="/">← Signaldesk</a><h1>Mockup Studio</h1><main><section>
+<label>Front garment photo <input id="front" type="file" accept="image/png,image/jpeg,image/webp"></label>
+<label>Back garment photo <input id="back" type="file" accept="image/png,image/jpeg,image/webp"></label>
+<label>Artwork <input id="art" type="file" accept="image/png,image/svg+xml,image/webp"></label>
+<label>View <select id="side"><option value="front">Front</option><option value="back">Back</option></select></label>
+<label>Print width <input id="size" type="range" min="5" max="65" value="32"></label>
+<label>Horizontal position <input id="x" type="range" min="10" max="90" value="50"></label>
+<label>Vertical position <input id="y" type="range" min="10" max="90" value="43"></label>
+<button id="download" disabled>Download PNG</button><p id="status" role="status"></p></section>
+<canvas id="preview" width="768" height="900" aria-label="Garment mockup preview"></canvas></main>
+<script>
+const byId = id => document.getElementById(id);
+const images = {};
+const canvas = byId('preview');
+const ctx = canvas.getContext('2d');
+const status = byId('status');
+function render() {
+  const garment = images[byId('side').value];
+  byId('download').disabled = !(garment && images.art);
+  if (!garment) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    status.textContent = 'Select a garment photo for this view.';
+    return;
+  }
+  const scale = Math.min(1, 2400 / Math.max(garment.width, garment.height));
+  canvas.width = Math.round(garment.width * scale);
+  canvas.height = Math.round(garment.height * scale);
+  ctx.drawImage(garment, 0, 0, canvas.width, canvas.height);
+  if (!images.art) {
+    status.textContent = 'Select transparent artwork to preview.';
+    return;
+  }
+  const w = canvas.width * byId('size').value / 100;
+  const h = w * images.art.height / images.art.width;
+  const x = canvas.width * byId('x').value / 100 - w / 2;
+  const y = canvas.height * byId('y').value / 100 - h / 2;
+  ctx.save();
+  ctx.globalAlpha = .94;
+  ctx.drawImage(images.art, x, y, w, h);
+  ctx.restore();
+  status.textContent = 'Mockup ready.';
+}
+for (const id of ['front', 'back', 'art']) {
+  byId(id).addEventListener('change', async event => {
+    const file = event.target.files[0];
+    delete images[id];
+    render();
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      if (event.target.files[0] !== file) return;
+      images[id] = image;
+      render();
+    } catch {
+      if (event.target.files[0] === file) status.textContent = 'This image could not be opened.';
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  });
+}
+for (const id of ['side', 'size', 'x', 'y']) byId(id).addEventListener('input', render);
+byId('download').addEventListener('click', () => {
+  canvas.toBlob(blob => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'signaldesk-' + byId('side').value + '.png';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, 'image/png');
+});
+render();
+</script>
