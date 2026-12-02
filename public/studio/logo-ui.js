@@ -109,6 +109,7 @@
       <h3>Layouts</h3><div class="lg-variants">${['horizontal', 'stacked', 'icon'].map((k) => `<figure><div class="lg-canvas">${svgImg(v[k])}</div><figcaption>${{ horizontal: 'Horizontal', stacked: 'Stacked', icon: 'Compact icon' }[k]} <button data-lg="dlVariant" data-k="${k}">↓ SVG</button></figcaption></figure>`).join('')}</div>
       <details class="lg-adv" ${Object.keys(mocks).length ? 'open' : ''}><summary>Stationery mockups (optional) — business card, letterhead, envelope</summary>
         <div class="row" style="margin-top:10px"><button data-lg="mockups" class="primary">Render with this revision</button></div><div class="lg-mocks" id="lgMocks"></div></details>
+      <div class="row"><button type="button" class="primary" data-lg="liveMockups">Live product mockups</button></div>
       <h3>Export</h3><div class="row"><label class="field" style="max-width:220px"><span>Background</span><select id="lgBg"><option value="transparent">Transparent</option><option value="white">White</option><option value="dark">Dark</option><option value="custom">Custom…</option></select></label><input type="color" id="lgBgCustom" value="${pal.background}" aria-label="Custom background colour"></div>
       <div class="row"><button data-lg="exportSvg">Editable SVG master</button><button data-lg="exportPng">Web transparent PNG</button><button data-lg="exportJpg">Light-background JPEG</button><button data-lg="exportBgPng">PNG with chosen background</button><button class="primary" data-lg="kit">⬇ Export Logo Kit (ZIP)</button></div>
       <p class="small">The kit holds the editable SVG master, transparent and background PNGs, a solid JPEG, palette.json, all three layouts, the Canva PPTX and any stationery mockups you rendered — all from this exact revision.</p></section>`;
@@ -264,6 +265,16 @@
     else if (a === 'useBatch') { L0.concepts[L0.selected] = JSON.parse(JSON.stringify(L0.batch[+b.dataset.index])); mocks = {}; save(); render(); }
     else if (a === 'retry') { const i = +b.dataset.index, cur = L0.batch[i], pool = Lg().candidates(L0.input).filter((c) => !L0.batch.some((x) => Lg().sig(x) === Lg().sig(c))); if (pool[0]) { const { score, ...sp } = pool[0]; L0.batch[i] = { ...sp, overrides: {}, extras: [] }; save(); render(); document.querySelector('.lg-adv')?.setAttribute('open', ''); } else toast('No more distinct candidates'); }
     else if (a === 'useRef') { L0.concepts[L0.selected] = refSpec(b.dataset.frame); mocks = {}; save(); render(); }
+    else if (a === 'liveMockups' && sel()) {
+      const spec = sel();
+      try {
+        sessionStorage.setItem('signaldesk-live-logo', masterSvg(spec, docOf(spec)));
+      } catch {
+        toast('Could not carry your logo over. Export it and upload it in Mockup Studio.');
+        return;
+      }
+      location.href = 'live-mockups.html?from=logo';
+    }
     else if (a === 'mockups') { b.disabled = true; b.textContent = 'Rendering…'; await renderMocks(); b.disabled = false; b.textContent = 'Re-render with this revision'; }
     else if (a === 'dlMock') mocks[b.dataset.k].toBlob((bl) => download(`${slug(sel().name)}-${b.dataset.k}.png`, bl, 'image/png'));
     else if (a === 'dlVariant') { const s = sel(); download(`${slug(s.name)}-${b.dataset.k}.svg`, Studio.svg(Lg().variants(s, docOf(s))[b.dataset.k], { embedFonts: true }), 'image/svg+xml'); }
