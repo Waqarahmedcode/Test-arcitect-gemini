@@ -45,7 +45,7 @@
         <label class="field"><span>Logo type</span><select data-lg-input="type">${types.map((t) => `<option value="${t}" ${t === inp.type ? 'selected' : ''}>${Lg().TYPES[t]}</option>`).join('')}</select></label>
         <details><summary>Logo type guide</summary><p class="small"><b>Wordmark</b> — brand name. <b>Lettermark</b> — initials. <b>Pictorial</b> — recognizable icon. <b>Combination</b> — text and symbol. <b>Emblem</b> — a badge. <b>Abstract</b> — geometric mark. <b>Mascot</b> — character. <b>Monogram</b> — joined initials.</p></details>
         <div class="field"><span>Using letters</span><b style="font-size:1.4rem">${esc(letters)}</b></div></div>
-        <div class="row"><button class="primary" data-lg="generate">✦ Generate 3 concepts</button>${L0.concepts.length ? `<button data-lg="more">↻ New concepts (keeps these)</button>` : ''}</div></section>`;
+        <div class="row"><button class="primary" data-lg="generate">✦ Generate 6 concepts</button>${L0.concepts.length ? `<button data-lg="more">↻ New concepts (keeps these)</button>` : ''}</div></section>`;
     if (L0.concepts.length) html += step2(L0);
     if (s) html += step3(s, d);
     return html;
@@ -215,10 +215,11 @@
   }
 
   // ---------- actions ----------
+  const CONCEPT_COUNT = 6;
   function generate(more) {
     const L0 = ls();
     if (more && L0.concepts.length) { L0.history.unshift(L0.concepts.map((c) => JSON.parse(JSON.stringify(c)))); L0.history = L0.history.slice(0, 8); }
-    const next = Lg().concepts({ ...L0.input, seed: (L0.history.length || 0) }, more ? L0.shown : []);
+    const next = Lg().concepts({ ...L0.input, seed: (L0.history.length || 0) }, more ? L0.shown : [], CONCEPT_COUNT);
     if (!next.length) { toast('No more distinct concepts for this input — try another type or construction'); return; }
     L0.concepts = next; L0.selected = 0; L0.shown = [...new Set([...(L0.shown || []), ...next.map(Lg().sig)])];
     undo = []; mocks = {}; editing = false; save(); render();
@@ -290,7 +291,7 @@
     else if (a === 'more') generate(true);
     else if (a === 'select') { L0.selected = +b.dataset.index; undo = []; mocks = {}; editing = false; save(); render(); }
     else if (a === 'edit') { L0.selected = +b.dataset.index; editing = true; save(); render(); $('#lgEditor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-    else if (a === 'restore') { const c = L0.history[+b.dataset.h][+b.dataset.c]; L0.history.unshift(L0.concepts); L0.concepts = [JSON.parse(JSON.stringify(c)), ...L0.concepts.filter((x) => Lg().sig(x) !== Lg().sig(c))].slice(0, 3); L0.selected = 0; save(); render(); }
+    else if (a === 'restore') { const c = L0.history[+b.dataset.h][+b.dataset.c]; L0.history.unshift(L0.concepts); L0.concepts = [JSON.parse(JSON.stringify(c)), ...L0.concepts.filter((x) => Lg().sig(x) !== Lg().sig(c))].slice(0, CONCEPT_COUNT); L0.selected = 0; save(); render(); }
     else if (a === 'undo') { const prev = undo.pop(); if (prev) { L0.concepts[L0.selected] = JSON.parse(prev); mocks = {}; save(); render(); } }
     else if (a === 'reset') { if (confirm('Remove your manual edits from this concept?')) { setSel({ ...sel(), overrides: {}, extras: [], colors: {} }); render(); } }
     else if (a === 'save') saveRevision();
