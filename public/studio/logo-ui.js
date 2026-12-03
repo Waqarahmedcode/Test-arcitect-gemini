@@ -168,8 +168,41 @@
     const c = await S.toCanvas({ ...d, bg }, size / Math.max(d.w, d.h));
     return new Uint8Array(await (await new Promise((ok) => c.toBlob(ok, type, 0.94))).arrayBuffer());
   }
+  function brandSystem(s, doc, background) {
+    const swatches = new Map(), typography = new Map();
+    const add = (value, role) => {
+      if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) return;
+      const hex = value.toUpperCase();
+      if (!swatches.has(hex)) swatches.set(hex, new Set());
+      swatches.get(hex).add(role);
+    };
+    for (const [role, hex] of Object.entries(Lg().paletteJson(s, doc))) add(hex, role);
+    add(background, 'export background');
+    for (const layer of doc.layers) {
+      if (layer.hidden || layer.cutOnly) continue;
+      const role = layer.role || layer.name || layer.type;
+      for (const key of ['fill','stroke','color']) {
+        const paint = layer[key];
+        add(paint, role);
+        if (Array.isArray(paint?.stops)) for (const stop of paint.stops) add(stop[1], role);
+      }
+      if (layer.type === 'text' && layer.font) {
+        const weight = layer.weight || 400;
+        typography.set(layer.font + ':' + weight, { family: layer.font, weight });
+      }
+    }
+    return { brand: s.name, concept: Lg().describe(s), colors: Array.from(swatches, ([hex, roles]) => ({ hex, roles: [...roles] })), typography: [...typography.values()], masterSize: { width: doc.w, height: doc.h }, layouts: ['horizontal','stacked','icon'] };
+  }
+  function brandGuide(system, variants) {
+    const colors = system.colors.map(({hex,roles}) => '<li><span style="background:'+hex+'"></span><b>'+hex+'</b><small>'+esc(roles.join(', '))+'</small></li>').join('');
+    const fonts = system.typography.map(({family,weight}) => esc(family)+' · '+esc(String(weight))).join('<br>') || 'The master mark uses vector shapes.';
+    const layouts = system.layouts.map(key => '<figure>'+S.svg(variants[key],{embedFonts:true})+'<figcaption>'+({horizontal:'Horizontal',stacked:'Stacked',icon:'Compact icon'})[key]+'</figcaption></figure>').join('');
+    return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(system.brand)+' brand guide</title><style>*{box-sizing:border-box}body{margin:auto;padding:clamp(18px,5vw,58px);max-width:1100px;font:16px/1.5 system-ui;color:#192722;background:#f5f5ee}h1{font-size:clamp(2rem,7vw,4rem);margin:.3em 0}h2{margin-top:1.5em}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;padding:0;list-style:none}li,figure{margin:0;border:1px solid #d7ded4;border-radius:12px;background:white;padding:12px}li span{display:block;height:70px;border:1px solid #d7ded4;border-radius:7px;margin-bottom:8px}li small{display:block}figure svg{display:block;width:100%;height:140px}figcaption{text-align:center;margin-top:10px}</style><body><h1>'+esc(system.brand)+'</h1><p>'+esc(system.concept)+'</p><h2>Color palette</h2><ul class="grid">'+colors+'</ul><h2>Typography</h2><p>'+fonts+'</p><h2>Logo layouts</h2><div class="grid">'+layouts+'</div><p>Use the editable SVG master or the matching SVG layout for scaled artwork. Live lettering may require the fonts listed above.</p></body></html>';
+  }
   async function kit(b) {
     const s = sel(), d = docOf(s), name = slug(s.name || 'logo'), bg = bgChoice() || '#ffffff', v = Lg().variants(s, d), files = [];
+    const system = brandSystem(s, d, bg);
+    files.push({ name: 'brand-guide.html', content: brandGuide(system, v) }, { name: 'brand-system.json', content: JSON.stringify(system, null, 2) });
     files.push({ name: 'logo-transparent.svg', content: masterSvg(s, d) }, { name: 'logo-transparent.png', content: await pngBytes(d, null) },
       { name: 'logo-with-background.svg', content: masterSvg(s, d, bg) }, { name: 'logo-with-background.png', content: await pngBytes(d, bg) },
       { name: 'logo-with-background.jpg', content: await pngBytes(d, bg, 960, 'image/jpeg') },
@@ -177,7 +210,7 @@
     for (const k of ['horizontal', 'stacked', 'icon']) files.push({ name: `layouts/${name}-${k}.svg`, content: Studio.svg(v[k], { embedFonts: true }) }, { name: `layouts/${name}-${k}.png`, content: await pngBytes(v[k], null, 1200) });
     files.push({ name: `canva/${name}-logo.pptx`, content: Studio.pptx(d) });
     if (mocks.revision === Lg().sig(s) + JSON.stringify(s.overrides || {})) for (const k of ['business-card', 'letterhead', 'envelope']) if (mocks[k]) files.push({ name: `mockups/${name}-${k}.png`, content: new Uint8Array(await (await new Promise((ok) => mocks[k].toBlob(ok, 'image/png'))).arrayBuffer()) });
-    files.push({ name: 'README.txt', content: `${s.name} — logo kit (${Lg().describe(s)})\n\nlogo-transparent.svg  editable master (live text + vector paths; open in Illustrator, Figma, Inkscape or re-open in Signaldesk)\nlogo-transparent.png  960 px, real transparency (cut-outs stay transparent)\nlogo-with-background.*  same geometry on ${bg}\npalette.json  exact HEX values of this revision\nlayouts/  horizontal, stacked and compact icon\ncanva/  PPTX for Canva → Import (cut-out letters shown in the background colour there)\nmockups/  stationery renders of this revision (if rendered)\n\nFonts are free Google Fonts.` });
+    files.push({ name: 'README.txt', content: `${s.name} — logo kit (${Lg().describe(s)})\n\nlogo-transparent.svg  editable master (live text + vector paths; open in Illustrator, Figma, Inkscape or re-open in Signaldesk)\nlogo-transparent.png  960 px, real transparency (cut-outs stay transparent)\nlogo-with-background.*  same geometry on ${bg}\npalette.json  exact HEX values of this revision\nbrand-guide.html  visual palette, typography and layouts\nbrand-system.json  machine-readable palette and typography\nlayouts/  horizontal, stacked and compact icon\ncanva/  PPTX for Canva → Import (cut-out letters shown in the background colour there)\nmockups/  stationery renders of this revision (if rendered)\n\nFonts are free Google Fonts.` });
     download(`${name}-logo-kit.zip`, zip(files));
   }
 
