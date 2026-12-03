@@ -6,7 +6,11 @@
 <aside class="panel" aria-label="Mockup controls"><label class="upload">Upload logo<input id="logo" type="file" accept="image/png,image/svg+xml,image/webp,image/jpeg"></label><div id="status" class="status" role="status">Demo logo loaded. PNG, SVG, JPG or WebP.</div>
 <div class="section" id="colorSection"><strong>Shirt color</strong><div class="swatches" id="swatches"></div><div class="custom"><label for="color">Custom</label><input id="color" type="color" value="#263e32"><input id="hex" type="text" aria-label="Hex color" maxlength="7" value="#263E32"></div></div>
 <div class="section" id="headlinePanel" hidden><label for="productKind"><strong>Product type</strong></label><select id="productKind"><option value="general">Any product</option><option value="food">Food or drink</option><option value="apparel">Apparel</option><option value="home">Home and lifestyle</option></select><label for="headline"><strong>Headline</strong></label><input id="headline" maxlength="42" placeholder="Enter a short headline" style="width:100%;padding:8px;font:inherit"><div class="section"><label class="upload">Upload product photo<input id="productPhoto" type="file" accept="image/png,image/webp,image/jpeg"></label></div></div>
-<div class="section"><details><summary>Creative prompt</summary><p id="creativePrompt"></p></details></div><div class="section"><strong>Logo placement</strong><small>Drag on the mockup or use the sliders.</small><div id="position"></div></div></aside></div></main>
+<div class="section"><details><summary>Creative prompt</summary><p id="creativePrompt"></p></details></div><div class="section"><strong>Logo placement</strong><small>Drag on the mockup or use the sliders.</small><div id="position"></div></div>
+<form class="section" id="signExport" hidden><strong>Sign artwork size</strong><small>Enter the physical size. The SVG places your artwork in the center of a transparent artboard.</small>
+<div class="range"><label for="signWidth">Width</label><input id="signWidth" type="number" min="1" max="100000" step="any" required inputmode="decimal"><span>mm</span></div>
+<div class="range"><label for="signHeight">Height</label><input id="signHeight" type="number" min="1" max="100000" step="any" required inputmode="decimal"><span>mm</span></div>
+<button id="signSvg" type="submit">Download sized SVG</button><p id="signHint" class="status"></p></form></aside></div></main>
 <script>
 'use strict';
 const byId=id=>document.getElementById(id);
@@ -50,6 +54,7 @@ byId('productKind').addEventListener('change',()=>{byId('creativePrompt').textCo
 let current=socialMode?'social-wide':'tee-front', lastTee='tee-front', logo=new Image(), pendingFrame=0, uploadRevision=0, drag=null;
 let color=colors.Forest;
 const sampleLogos={};
+let vectorSource=null;
 let usingSample=true, productPhoto=null, photoRevision=0;
 const init=key=>({x:scenes[key].x*100,y:scenes[key].y*100,size:scenes[key].size,angle:0});
 function values(){if(!states.has(current))states.set(current,init(current));return states.get(current);}
@@ -109,6 +114,9 @@ function sync(){
   const tee=current.startsWith('tee-');byId('front').hidden=!tee;byId('back').hidden=!tee;
   byId('front').setAttribute('aria-pressed',String(current==='tee-front'));byId('back').setAttribute('aria-pressed',String(current==='tee-back'));
   byId('colorSection').hidden=!scenes[current].garment;byId('color').value=color;byId('hex').value=color.toUpperCase();
+  byId('signExport').hidden=current!=='billboard'&&current!=='sign';
+  byId('signSvg').disabled=!usingSample&&!vectorSource;
+  byId('signHint').textContent=!usingSample&&!vectorSource?'Upload a vector SVG or start from Logo Studio.':'';
   groupNav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.group===group)));
   byId('surfaces').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===(tee?'tee-front':current))));
   byId('swatches').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.color===color)));
@@ -242,7 +250,9 @@ byId('productPhoto').addEventListener('change',async event=>{
 byId('logo').addEventListener('change',async event=>{
   const file=event.target.files[0];if(!file)return;
   const revision=++uploadRevision,url=URL.createObjectURL(file);
-  try{const next=await loadImage(url);if(revision!==uploadRevision)return;if(!next.naturalWidth)throw new Error('This logo has no image dimensions.');logo=next;usingSample=false;byId('status').textContent=file.name+' loaded.';queue();}
+  try{const next=await loadImage(url);if(revision!==uploadRevision)return;if(!next.naturalWidth)throw new Error('This logo has no image dimensions.');const source=file.type==='image/svg+xml'||/\.svg$/i.test(file.name)?await file.text():null;
+    if(revision!==uploadRevision)return;
+    logo=next;usingSample=false;vectorSource=source;byId('status').textContent=file.name+' loaded.';sync();queue();}
   catch(error){if(revision===uploadRevision)byId('status').textContent=error.message;}
   finally{URL.revokeObjectURL(url);event.target.value='';}
 });
@@ -257,6 +267,44 @@ byId('download').addEventListener('click',async()=>{
     const url=URL.createObjectURL(blob), link=document.createElement('a');link.href=url;link.download='signal-desk-'+name+'.png';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
   }catch(error){byId('status').textContent=error.message;}finally{btn.disabled=false;}
 });
+function sizedArtwork(source,width,height){
+  const ns='http://www.w3.org/2000/svg';
+  const parsed=new DOMParser().parseFromString(source,'image/svg+xml'), art=parsed.documentElement;
+  if(art.namespaceURI!==ns||art.localName!=='svg'||parsed.querySelector('parsererror'))throw Error('Use a valid vector SVG.');
+  if(art.querySelector('image, foreignObject, feImage'))throw Error('This SVG contains embedded imagery. Use SVG paths or live text for vector export.');
+  for(const nested of art.querySelectorAll('script,animate,animateMotion,animateTransform,set'))nested.remove();
+  const external=/(?:@import|expression\s*\(|url\(\s*["']?(?:https?:|\/\/|javascript:))/i;
+  for(const style of art.querySelectorAll('style'))if(external.test(style.textContent))style.remove();
+  for(const node of [art,...art.querySelectorAll('*')]){
+    for(const attr of [...node.attributes]){
+      if(/^on/i.test(attr.name)||(/^(?:xlink:)?href$/i.test(attr.name)&&!attr.value.startsWith('#'))||external.test(attr.value))node.removeAttribute(attr.name);
+    }
+  }
+  let box=(art.getAttribute('viewBox')||'').trim().split(/[ ,]+/).map(Number);
+  if(box.length!==4||!box.every(Number.isFinite)||box[2]<=0||box[3]<=0){
+    const dims=['width','height'].map(key=>Number((art.getAttribute(key)||'').replace(/px$/,'')));
+    if(!dims.every(n=>Number.isFinite(n)&&n>0))throw Error('The source SVG needs a viewBox or width and height in pixels.');
+    box=[0,0,...dims];
+  }
+  const scale=Math.min(width*.8/box[2],height*.8/box[3]), w=box[2]*scale,h=box[3]*scale;
+  const frame=parsed.createElementNS(ns,'svg');
+  for(const [key,value] of Object.entries({width:width+'mm',height:height+'mm',viewBox:'0 0 '+width+' '+height}))frame.setAttribute(key,value);
+  for(const [key,value] of Object.entries({viewBox:box.join(' '),x:(width-w)/2,y:(height-h)/2,width:w,height:h}))art.setAttribute(key,String(value));
+  frame.append(art);
+  return new XMLSerializer().serializeToString(frame);
+}
+byId('signExport').addEventListener('submit',event=>{
+  event.preventDefault();
+  const w=Number(byId('signWidth').value),h=Number(byId('signHeight').value),hint=byId('signHint');
+  try{
+    if(![w,h].every(n=>Number.isFinite(n)&&n>=1&&n<=100000))throw Error('Enter valid width and height in millimeters.');
+    const source=usingSample?demo.replaceAll('#ece4cb','#243b2e'):vectorSource;
+    if(!source)throw Error('Upload a vector SVG first.');
+    const url=URL.createObjectURL(new Blob([sizedArtwork(source,w,h)],{type:'image/svg+xml'})), link=document.createElement('a');
+    link.href=url;link.download='signal-desk-'+current+'-'+w+'x'+h+'mm.svg';link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);hint.textContent='Sized SVG is ready.';
+  }catch(error){hint.textContent=error.message;}
+});
 const demo='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 160"><path fill="#ece4cb" d="M131 12h138l-12 23h-47l-40 63h-29l40-63h-63zm145 24h88l-17 23h-54l-13 21h46l-15 20h-47l-25 37h-27z"/><text x="230" y="151" text-anchor="middle" font-size="28" font-weight="700" font-family="sans-serif" letter-spacing="5" fill="#ece4cb">TALUS FIELD</text></svg>';
 for(const [tone,fill] of [['light','#ece4cb'],['dark','#243b2e']]){
   loadImage('data:image/svg+xml,'+encodeURIComponent(demo.replaceAll('#ece4cb',fill))).then(image=>{sampleLogos[tone]=image;queue();});
@@ -268,7 +316,7 @@ if(fromLogo){
       const revision=uploadRevision;
       loadImage('data:image/svg+xml,'+encodeURIComponent(svg)).then(image=>{
         if(revision!==uploadRevision)return;
-        logo=image;usingSample=false;byId('status').textContent='Logo Studio artwork loaded.';queue();
+        logo=image;usingSample=false;vectorSource=svg;byId('status').textContent='Logo Studio artwork loaded.';sync();queue();
       }).catch(()=>{byId('status').textContent='Upload your logo to preview it.';});
     }
   }catch{byId('status').textContent='Upload your logo to preview it.';}
