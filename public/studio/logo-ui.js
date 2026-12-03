@@ -43,6 +43,7 @@
         <label class="field"><span>Industry (optional)</span><input data-lg-input="industry" value="${esc(inp.industry || '')}" placeholder="e.g. Interior Design"></label>
         <label class="field"><span>Keywords (optional)</span><input data-lg-input="keywords" value="${esc(inp.keywords || '')}" placeholder="e.g. folded paper, warm"></label>
         <label class="field"><span>Logo type</span><select data-lg-input="type">${types.map((t) => `<option value="${t}" ${t === inp.type ? 'selected' : ''}>${Lg().TYPES[t]}</option>`).join('')}</select></label>
+        <details><summary>Logo type guide</summary><p class="small"><b>Wordmark</b> — brand name. <b>Lettermark</b> — initials. <b>Pictorial</b> — recognizable icon. <b>Combination</b> — text and symbol. <b>Emblem</b> — a badge. <b>Abstract</b> — geometric mark. <b>Mascot</b> — character. <b>Monogram</b> — joined initials.</p></details>
         <div class="field"><span>Using letters</span><b style="font-size:1.4rem">${esc(letters)}</b></div></div>
         <div class="row"><button class="primary" data-lg="generate">✦ Generate 3 concepts</button>${L0.concepts.length ? `<button data-lg="more">↻ New concepts (keeps these)</button>` : ''}</div></section>`;
     if (L0.concepts.length) html += step2(L0);
