@@ -40,6 +40,38 @@ keyword-matched icons (e.g. "coffee" → cup).
   T-shirt / icon concepts) and a marketplace listing (title ≤140 chars, 13 tags, description).
 - **ZIP** — SVG, high-res PNG, Canva PPTX per design, `PROMPTS.md`, README and editable source.
 
+## Apparel, quotes, Mockup Studio and listings
+
+- **Illustrated quotes** (`public/studio/apparel.js`): vintage outdoor badge, mountain sunset, bold
+  typography stack, contemporary streetwear, script & florals and a blank typography layout, with
+  sample quotes across 10 niches. Illustrations (mountains, pines, banded suns, waves, laurels,
+  dumbbells) are separate editable shapes. Each preset includes transparent print files for light
+  and dark shirts (4500×5400 PNG), a 4:5 wall-art poster and a 1:1 post.
+- **T-shirts** add a Retro gym variant; **logos** add Lettermark and Script wordmark alongside
+  Monogram and Wordmark. **Planners** are layered (weekly, daily, habit tracker, monthly; Letter + A4).
+- **Catalog labels** show where a preset sells, its format, sizes with aspect ratios and included
+  files. Presets open straight in the layer editor.
+- **Palette**: change the whole design's palette from the editor (colours keep their role and tint)
+  or recolour a single layer.
+- **New Brief / New Copy / New Design Idea** are separate; a new idea saves the previous design,
+  including your edits, as a restorable revision. Text/layout edits to a print stay in sync with its
+  light/dark sibling.
+- **Mockup Studio** (`public/mockup-studio.html`, linked from the sidebar): T-shirt or hoodie, front
+  and back, fixed cut and camera for every colour, independent garment colour, print colour, size and
+  placement per side, print curvature, folds and lighting; separate 1600×1840 front/back PNGs; your
+  own garment photo still works. "Add both to product bundle" makes mockups available (optional) to
+  the ZIP and listing.
+- **Bundle ZIP**: `source/` (SVG, Canva PPTX, JSON, website), `transparent/` and `png/` artwork,
+  optional `mockups/`, `listing/` (listing.md, PROMPTS.md).
+- **Listing drafts**: title, description, price, currency, platform, tags and asset checklist, saved
+  per product and usable without mockups. Publishing stays disabled until a seller account is
+  connected and always asks for confirmation.
+- **Optional services**: `/api/ai/image` generates artwork with `OPENAI_API_KEY` or `GEMINI_API_KEY`
+  (server-side only) and returns it as a replaceable layer; without keys everything else works.
+  **Remove background** on photo layers shows a before/after preview before applying.
+- **Asset pack import** (Settings): a ZIP of SVG/PNG/JPG becomes editable presets — SVG text and simple
+  shapes become editable layers, other vector paths and PNGs become replaceable image layers.
+
 ## Creative ideas, 3D icons and multi-page sites
 
 - **Visual brief** is auto-filled with a high-end direction (12 directions: glossy 3D, soft clay 3D,

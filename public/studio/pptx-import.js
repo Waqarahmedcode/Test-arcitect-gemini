@@ -244,4 +244,5 @@
     return { w: Math.round(W), h: Math.round(H), bg, name: opts.name || 'Edited in Canva', layers, pages };
   }
   S.importPptx = importPptx;
+  S.unzip = unzip;
 })(typeof window !== 'undefined' ? window : globalThis);

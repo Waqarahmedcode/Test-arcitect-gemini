@@ -105,14 +105,14 @@
   ];
   const STYLE_FONTS = { Editorial: [0, 4, 6], Minimal: [3, 9, 1], Bold: [2, 5, 8], 'Soft studio': [1, 7, 3] };
   const SCRIPT_FONT = 'Pacifico';
-  const FONT_FAMILIES = [...new Set(FONT_PAIRS.flatMap((f) => [f.h, f.b]).concat(SCRIPT_FONT))];
+  const FONT_FAMILIES = [...new Set(FONT_PAIRS.flatMap((f) => [f.h, f.b]).concat(SCRIPT_FONT, 'Space Mono'))];
   const GOOGLE_FONTS_URL =
     'https://fonts.googleapis.com/css2?' +
     [
       'Abril+Fatface', 'Archivo:wght@400;700', 'Archivo+Black', 'Bebas+Neue', 'Cormorant+Garamond:wght@500;700',
       'DM+Sans:wght@400;700', 'DM+Serif+Display', 'Inter:wght@400;600;800', 'Josefin+Sans:wght@400;700',
       'Lora:wght@400;700', 'Montserrat:wght@400;500;600;800', 'Oswald:wght@400;700', 'Pacifico',
-      'Playfair+Display:wght@400;700;900', 'Poppins:wght@400;600;800', 'Roboto:wght@400;700', 'Space+Grotesk:wght@400;700',
+      'Playfair+Display:wght@400;700;900', 'Poppins:wght@400;600;800', 'Roboto:wght@400;700', 'Space+Grotesk:wght@400;700', 'Space+Mono:wght@400;700',
     ].map((f) => 'family=' + f).join('&') + '&display=swap';
   function fonts(c, r) {
     const list = STYLE_FONTS[c.style] || STYLE_FONTS.Editorial;
@@ -285,6 +285,14 @@
       .map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>`;
   }
   let svgCount = 0;
+  // Cut-outs: a layer with `cut: [key|id, ...]` punches its own shape (plus `cutGap` px)
+  // out of those target layers, leaving real transparency. `cutOnly` cutters are not drawn.
+  const layerRef = (l) => l.key || l.id;
+  function cutMap(doc) {
+    const map = new Map();
+    for (const c of doc.layers) if (!c.hidden && Array.isArray(c.cut)) for (const t of c.cut) { if (!map.has(t)) map.set(t, []); map.get(t).push(c); }
+    return map;
+  }
   function svg(doc, opts = {}) {
     const defs = [], body = [], uid = `sd${(svgCount++).toString(36)}`;
     let gi = 0;
@@ -295,49 +303,75 @@
       defs.push(gradDef(id, f, box));
       return `url(#${id})`;
     };
-    if (doc.bg) body.push(`<rect width="${doc.w}" height="${doc.h}" fill="${paint(doc.bg)}"/>`);
-    for (const l of doc.layers) {
-      if (l.hidden) continue;
+    // ov: {color, gap} renders the layer in a single colour (used inside masks)
+    const el = (l, extra = '', ov = null) => {
       const cx = l.x + l.w / 2, cy = l.y + l.h / 2;
       const common = [
         l.rot ? `transform="rotate(${round(l.rot)} ${round(cx)} ${round(cy)})"` : '',
-        l.opacity != null && l.opacity < 1 ? `opacity="${l.opacity}"` : '',
-        opts.ids ? `data-id="${l.id}"` : '',
+        !ov && l.opacity != null && l.opacity < 1 ? `opacity="${l.opacity}"` : '',
+        !ov && opts.ids ? `data-id="${l.id}"` : '',
       ];
-      if (l.shadow) {
+      if (l.shadow && !ov) {
         const id = `${uid}s${gi++}`;
         defs.push(`<filter id="${id}" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="${l.shadow.y || 0}" stdDeviation="${(l.shadow.blur || 0) / 2}" flood-color="${l.shadow.color || '#000'}" flood-opacity="${l.shadow.alpha ?? 0.25}"/></filter>`);
         common.push(`filter="url(#${id})"`);
       }
-      const attrs = common.filter(Boolean).join(' ');
-      const stroke = l.stroke ? ` stroke="${l.stroke}" stroke-width="${round(l.sw || 1)}"` : '';
+      const attrs = common.filter(Boolean).join(' ') + extra;
+      const fillOf = (f) => (ov ? (f ? ov.color : 'none') : paint(f));
+      const gap = ov && ov.gap ? ov.gap : 0;
+      const strokeCol = ov ? ov.color : l.stroke;
+      const sw = (l.sw || 1) + gap * 2;
+      const stroke = l.stroke || gap ? ` stroke="${strokeCol}" stroke-width="${round(l.stroke ? sw : gap * 2)}" stroke-linejoin="round"` : '';
       if (l.type === 'rect')
-        body.push(`<rect ${attrs} x="${round(l.x)}" y="${round(l.y)}" width="${round(l.w)}" height="${round(l.h)}" rx="${round(Math.min(l.radius || 0, l.w / 2, l.h / 2))}" fill="${paint(l.fill)}"${stroke}/>`);
-      else if (l.type === 'ellipse')
-        body.push(`<ellipse ${attrs} cx="${round(cx)}" cy="${round(cy)}" rx="${round(l.w / 2)}" ry="${round(l.h / 2)}" fill="${paint(l.fill)}"${stroke}/>`);
-      else if (l.type === 'poly')
-        body.push(`<polygon ${attrs} points="${l.pts.map(([px, py]) => `${round(l.x + px * l.w)},${round(l.y + py * l.h)}`).join(' ')}" fill="${paint(l.fill)}"${stroke} stroke-linejoin="round"/>`);
-      else if (l.type === 'line')
-        body.push(`<line ${attrs} x1="${round(l.x)}" y1="${round(l.y)}" x2="${round(l.x + l.w)}" y2="${round(l.y + l.h)}" stroke="${l.stroke}" stroke-width="${round(l.sw || 2)}" stroke-linecap="round"/>`);
-      else if (l.type === 'image') {
+        return `<rect ${attrs} x="${round(l.x)}" y="${round(l.y)}" width="${round(l.w)}" height="${round(l.h)}" rx="${round(Math.min(l.radius || 0, l.w / 2, l.h / 2))}" fill="${fillOf(l.fill)}"${stroke}/>`;
+      if (l.type === 'ellipse')
+        return `<ellipse ${attrs} cx="${round(cx)}" cy="${round(cy)}" rx="${round(l.w / 2)}" ry="${round(l.h / 2)}" fill="${fillOf(l.fill)}"${stroke}/>`;
+      if (l.type === 'poly')
+        return `<polygon ${attrs} points="${l.pts.map(([px, py]) => `${round(l.x + px * l.w)},${round(l.y + py * l.h)}`).join(' ')}" fill="${fillOf(l.fill)}"${stroke}/>`;
+      if (l.type === 'path')
+        return `<path ${attrs} d="${root.Studio.paths ? root.Studio.paths.mapped(l) : ''}" fill="${fillOf(l.fill)}"${l.evenodd ? ' fill-rule="evenodd"' : ''}${stroke}${l.cap ? ` stroke-linecap="${l.cap}"` : ''}/>`;
+      if (l.type === 'line')
+        return `<line ${attrs} x1="${round(l.x)}" y1="${round(l.y)}" x2="${round(l.x + l.w)}" y2="${round(l.y + l.h)}" stroke="${ov ? ov.color : l.stroke}" stroke-width="${round((l.sw || 2) + gap * 2)}" stroke-linecap="${l.cap || 'round'}"/>`;
+      if (l.type === 'image') {
         const cid = `${uid}c${gi++}`;
         const r = l.shape === 'ellipse' ? `<ellipse cx="${round(cx)}" cy="${round(cy)}" rx="${round(l.w / 2)}" ry="${round(l.h / 2)}"/>`
           : `<rect x="${round(l.x)}" y="${round(l.y)}" width="${round(l.w)}" height="${round(l.h)}" rx="${round(l.radius || 0)}"/>`;
+        if (ov) return r.replace('/>', ` fill="${ov.color}"/>`);
         defs.push(`<clipPath id="${cid}">${r}</clipPath>`);
-        body.push(`<g ${attrs}><image clip-path="url(#${cid})" href="${escXml(l.src)}" x="${round(l.x)}" y="${round(l.y)}" width="${round(l.w)}" height="${round(l.h)}" preserveAspectRatio="xMidYMid slice"/></g>`);
-      } else if (l.type === 'text') {
+        return `<g ${attrs}><image clip-path="url(#${cid})" href="${escXml(l.src)}" x="${round(l.x)}" y="${round(l.y)}" width="${round(l.w)}" height="${round(l.h)}" preserveAspectRatio="xMidYMid slice"/></g>`;
+      }
+      if (l.type === 'text') {
         const lh = l.lh || 1.15, lines = wrap(l);
         const anchor = l.align === 'center' ? 'middle' : l.align === 'right' ? 'end' : 'start';
         const tx = l.align === 'center' ? l.x + l.w / 2 : l.align === 'right' ? l.x + l.w : l.x;
         const top = l.y + (l.size * lh - l.size) / 2 + l.size * 0.8;
-        const fill = l.outline ? 'none' : l.color;
-        const outline = l.outline ? ` stroke="${l.color}" stroke-width="${l.outline}" stroke-linejoin="round"` : '';
-        body.push(`<text ${attrs} x="${round(tx)}" y="${round(top)}" font-family="'${escXml(l.font)}', sans-serif" font-size="${l.size}" font-weight="${l.weight || 400}"${l.italic ? ' font-style="italic"' : ''}${l.ls ? ` letter-spacing="${l.ls}"` : ''} fill="${fill}"${outline} text-anchor="${anchor}">${lines
-          .map((t, i) => `<tspan x="${round(tx)}" dy="${i ? round(l.size * lh) : 0}">${escXml(t) || ' '}</tspan>`).join('')}</text>`);
+        const col = ov ? ov.color : l.color;
+        const fill = l.outline && !ov ? 'none' : col;
+        const ow = (l.outline || 0) + gap * 2;
+        const outline = ow ? ` stroke="${col}" stroke-width="${round(ow)}" stroke-linejoin="round"` : '';
+        return `<text ${attrs} x="${round(tx)}" y="${round(top)}" font-family="'${escXml(l.font)}', sans-serif" font-size="${l.size}" font-weight="${l.weight || 400}"${l.italic ? ' font-style="italic"' : ''}${l.ls ? ` letter-spacing="${l.ls}"` : ''} fill="${fill}"${outline} text-anchor="${anchor}">${lines
+          .map((t, i) => `<tspan x="${round(tx)}" dy="${i ? round(l.size * lh) : 0}">${escXml(t) || ' '}</tspan>`).join('')}</text>`;
       }
+      return '';
+    };
+    const cuts = cutMap(doc);
+    if (doc.bg) body.push(`<rect width="${doc.w}" height="${doc.h}" fill="${paint(doc.bg)}"/>`);
+    for (const l of doc.layers) {
+      if (l.hidden) continue;
+      let extra = '';
+      const cutters = cuts.get(layerRef(l)) || cuts.get(l.id);
+      if (cutters) {
+        const mid = `${uid}m${gi++}`;
+        defs.push(`<mask id="${mid}" maskUnits="userSpaceOnUse" x="0" y="0" width="${doc.w}" height="${doc.h}"><rect x="0" y="0" width="${doc.w}" height="${doc.h}" fill="#ffffff"/>${cutters.map((c) => el(c, '', { color: '#000000', gap: c.cutGap || 0 })).join('')}</mask>`);
+        extra = ` mask="url(#${mid})"`;
+      }
+      if (l.cut && l.cutOnly) continue;
+      // masks must be applied on an un-rotated group so they stay in document space
+      if (extra && l.rot) body.push(`<g${extra}>${el(l)}</g>`); else body.push(el(l, extra));
     }
     const fontsCss = opts.embedFonts ? `<style>@import url('${GOOGLE_FONTS_URL.replace(/&/g, '&amp;')}');</style>` : '';
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${doc.w}" height="${doc.h}" viewBox="0 0 ${doc.w} ${doc.h}"${opts.cls ? ` class="${opts.cls}"` : ''}>${fontsCss}<defs>${defs.join('')}</defs>${body.join('')}</svg>`;
+    const meta = opts.metadata ? `<metadata>${escXml(opts.metadata)}</metadata>` : '';
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${doc.w}" height="${doc.h}" viewBox="0 0 ${doc.w} ${doc.h}"${opts.cls ? ` class="${opts.cls}"` : ''}>${meta}${fontsCss}<defs>${defs.join('')}</defs>${body.join('')}</svg>`;
   }
 
   // ---------- Canvas renderer (PNG); uses the page's web fonts ----------
@@ -355,6 +389,49 @@
     f.stops.forEach(([o, c]) => g.addColorStop(o, c));
     return g;
   }
+  // Draw one layer onto ctx; ov = {color, gap} draws it as a solid silhouette (for cut-outs)
+  function drawLayer(ctx, l, images, ov = null) {
+    ctx.save();
+    const cx = l.x + l.w / 2, cy = l.y + l.h / 2, gap = ov && ov.gap ? ov.gap : 0;
+    if (l.rot) { ctx.translate(cx, cy); ctx.rotate((l.rot * Math.PI) / 180); ctx.translate(-cx, -cy); }
+    if (!ov && l.opacity != null) ctx.globalAlpha = l.opacity;
+    if (!ov && l.shadow) { ctx.shadowColor = l.shadow.color ? hexA(l.shadow.color, l.shadow.alpha ?? 0.25) : `rgba(0,0,0,${l.shadow.alpha ?? 0.25})`; ctx.shadowBlur = l.shadow.blur || 0; ctx.shadowOffsetY = l.shadow.y || 0; }
+    const fillStroke = () => {
+      if (l.fill) { ctx.fillStyle = ov ? ov.color : canvasPaint(ctx, l.fill, l.x, l.y, l.w, l.h); ctx.fill(l.evenodd ? 'evenodd' : 'nonzero'); }
+      if (l.stroke || gap) { ctx.shadowColor = 'transparent'; ctx.strokeStyle = ov ? ov.color : l.stroke; ctx.lineWidth = l.stroke ? (l.sw || 1) + gap * 2 : gap * 2; ctx.lineJoin = 'round'; if (l.cap) ctx.lineCap = l.cap; ctx.stroke(); }
+    };
+    ctx.beginPath();
+    if (l.type === 'rect') { ctx.roundRect(l.x, l.y, l.w, l.h, Math.min(l.radius || 0, l.w / 2, l.h / 2)); fillStroke(); }
+    else if (l.type === 'ellipse') { ctx.ellipse(cx, cy, Math.abs(l.w / 2), Math.abs(l.h / 2), 0, 0, Math.PI * 2); fillStroke(); }
+    else if (l.type === 'poly') { l.pts.forEach(([px, py], i) => ctx[i ? 'lineTo' : 'moveTo'](l.x + px * l.w, l.y + py * l.h)); ctx.closePath(); ctx.lineJoin = 'round'; fillStroke(); }
+    else if (l.type === 'path' && root.Studio.paths) { root.Studio.paths.canvasPath(ctx, l); fillStroke(); }
+    else if (l.type === 'line') { ctx.moveTo(l.x, l.y); ctx.lineTo(l.x + l.w, l.y + l.h); ctx.lineCap = l.cap || 'round'; ctx.strokeStyle = ov ? ov.color : l.stroke; ctx.lineWidth = (l.sw || 2) + gap * 2; ctx.stroke(); }
+    else if (l.type === 'image' && (ov || images[l.id])) {
+      if (l.shape === 'ellipse') ctx.ellipse(cx, cy, l.w / 2, l.h / 2, 0, 0, Math.PI * 2); else ctx.roundRect(l.x, l.y, l.w, l.h, l.radius || 0);
+      if (ov) { ctx.fillStyle = ov.color; ctx.fill(); }
+      else {
+        const im = images[l.id];
+        ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.clip();
+        const s = Math.max(l.w / im.naturalWidth, l.h / im.naturalHeight), dw = im.naturalWidth * s, dh = im.naturalHeight * s;
+        ctx.drawImage(im, cx - dw / 2, cy - dh / 2, dw, dh);
+      }
+    } else if (l.type === 'text') {
+      const lh = l.lh || 1.15;
+      ctx.font = `${l.italic ? 'italic ' : ''}${l.weight || 400} ${l.size}px "${l.font}"`;
+      if ('letterSpacing' in ctx) ctx.letterSpacing = `${l.ls || 0}px`;
+      ctx.textAlign = l.align === 'center' ? 'center' : l.align === 'right' ? 'right' : 'left';
+      ctx.textBaseline = 'alphabetic';
+      const tx = l.align === 'center' ? l.x + l.w / 2 : l.align === 'right' ? l.x + l.w : l.x;
+      let y = l.y + (l.size * lh - l.size) / 2 + l.size * 0.8;
+      const col = ov ? ov.color : l.color, ow = (l.outline || 0) + gap * 2;
+      for (const t of wrap(l)) {
+        if (ow) { ctx.strokeStyle = col; ctx.lineWidth = ow; ctx.lineJoin = 'round'; ctx.strokeText(t, tx, y); }
+        if (!l.outline || ov) { ctx.fillStyle = col; ctx.fillText(t, tx, y); }
+        y += l.size * lh;
+      }
+    }
+    ctx.restore();
+  }
   async function toCanvas(doc, scale = 1) {
     await ensureFonts(doc);
     const images = {};
@@ -364,43 +441,18 @@
     const ctx = c.getContext('2d');
     ctx.scale(scale, scale);
     if (doc.bg) { ctx.fillStyle = canvasPaint(ctx, doc.bg, 0, 0, doc.w, doc.h); ctx.fillRect(0, 0, doc.w, doc.h); }
+    const cuts = cutMap(doc);
     for (const l of doc.layers) {
-      if (l.hidden) continue;
-      ctx.save();
-      const cx = l.x + l.w / 2, cy = l.y + l.h / 2;
-      if (l.rot) { ctx.translate(cx, cy); ctx.rotate((l.rot * Math.PI) / 180); ctx.translate(-cx, -cy); }
-      if (l.opacity != null) ctx.globalAlpha = l.opacity;
-      if (l.shadow) { ctx.shadowColor = l.shadow.color ? hexA(l.shadow.color, l.shadow.alpha ?? 0.25) : `rgba(0,0,0,${l.shadow.alpha ?? 0.25})`; ctx.shadowBlur = l.shadow.blur || 0; ctx.shadowOffsetY = l.shadow.y || 0; }
-      const fillStroke = () => {
-        if (l.fill) { ctx.fillStyle = canvasPaint(ctx, l.fill, l.x, l.y, l.w, l.h); ctx.fill(); }
-        if (l.stroke) { ctx.shadowColor = 'transparent'; ctx.strokeStyle = l.stroke; ctx.lineWidth = l.sw || 1; ctx.stroke(); }
-      };
-      ctx.beginPath();
-      if (l.type === 'rect') { ctx.roundRect(l.x, l.y, l.w, l.h, Math.min(l.radius || 0, l.w / 2, l.h / 2)); fillStroke(); }
-      else if (l.type === 'ellipse') { ctx.ellipse(cx, cy, Math.abs(l.w / 2), Math.abs(l.h / 2), 0, 0, Math.PI * 2); fillStroke(); }
-      else if (l.type === 'poly') { l.pts.forEach(([px, py], i) => ctx[i ? 'lineTo' : 'moveTo'](l.x + px * l.w, l.y + py * l.h)); ctx.closePath(); ctx.lineJoin = 'round'; fillStroke(); }
-      else if (l.type === 'line') { ctx.moveTo(l.x, l.y); ctx.lineTo(l.x + l.w, l.y + l.h); ctx.lineCap = 'round'; ctx.strokeStyle = l.stroke; ctx.lineWidth = l.sw || 2; ctx.stroke(); }
-      else if (l.type === 'image' && images[l.id]) {
-        const im = images[l.id];
-        if (l.shape === 'ellipse') ctx.ellipse(cx, cy, l.w / 2, l.h / 2, 0, 0, Math.PI * 2); else ctx.roundRect(l.x, l.y, l.w, l.h, l.radius || 0);
-        ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.shadowColor = 'transparent'; ctx.clip();
-        const s = Math.max(l.w / im.naturalWidth, l.h / im.naturalHeight), dw = im.naturalWidth * s, dh = im.naturalHeight * s;
-        ctx.drawImage(im, cx - dw / 2, cy - dh / 2, dw, dh);
-      } else if (l.type === 'text') {
-        const lh = l.lh || 1.15;
-        ctx.font = `${l.italic ? 'italic ' : ''}${l.weight || 400} ${l.size}px "${l.font}"`;
-        if ('letterSpacing' in ctx) ctx.letterSpacing = `${l.ls || 0}px`;
-        ctx.textAlign = l.align === 'center' ? 'center' : l.align === 'right' ? 'right' : 'left';
-        ctx.textBaseline = 'alphabetic';
-        const tx = l.align === 'center' ? l.x + l.w / 2 : l.align === 'right' ? l.x + l.w : l.x;
-        let y = l.y + (l.size * lh - l.size) / 2 + l.size * 0.8;
-        for (const t of wrap(l)) {
-          if (l.outline) { ctx.strokeStyle = l.color; ctx.lineWidth = l.outline; ctx.lineJoin = 'round'; ctx.strokeText(t, tx, y); }
-          else { ctx.fillStyle = l.color; ctx.fillText(t, tx, y); }
-          y += l.size * lh;
-        }
-      }
-      ctx.restore();
+      if (l.hidden || (l.cut && l.cutOnly)) continue;
+      const cutters = cuts.get(layerRef(l)) || cuts.get(l.id);
+      if (!cutters) { drawLayer(ctx, l, images); continue; }
+      // draw the target alone, punch the cutters out of it (real transparency), then composite
+      const off = document.createElement('canvas'); off.width = c.width; off.height = c.height;
+      const o = off.getContext('2d'); o.scale(scale, scale);
+      drawLayer(o, l, images);
+      o.globalCompositeOperation = 'destination-out';
+      for (const k of cutters) drawLayer(o, k, images, { color: '#000000', gap: k.cutGap || 0 });
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(off, 0, 0); ctx.restore();
     }
     return c;
   }
@@ -408,12 +460,20 @@
   let fontsReady = null;
   function loadFonts() {
     if (typeof document === 'undefined' || !document.fonts) return Promise.resolve();
-    if (!document.querySelector('link[data-studio-fonts]')) {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet'; link.href = GOOGLE_FONTS_URL; link.dataset.studioFonts = '1';
-      document.head.append(link);
-    }
-    fontsReady = fontsReady || Promise.all(FONT_FAMILIES.flatMap((f) => [400, 700].map((w) => document.fonts.load(`${w} 40px "${f}"`).catch(() => {}))));
+    if (fontsReady) return fontsReady;
+    let link = document.querySelector('link[data-studio-fonts]');
+    const sheetReady = new Promise((ok) => {
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = 'stylesheet'; link.href = GOOGLE_FONTS_URL; link.dataset.studioFonts = '1';
+        document.head.append(link);
+      } else if (link.sheet) return ok();
+      link.addEventListener('load', ok, { once: true });
+      link.addEventListener('error', ok, { once: true });
+      setTimeout(ok, 8000);
+    });
+    // Ask for the faces only after their @font-face rules exist, otherwise the browser reports them "ready" without loading
+    fontsReady = sheetReady.then(() => Promise.all(FONT_FAMILIES.flatMap((f) => [400, 700].map((w) => document.fonts.load(`${w} 40px "${f}"`).catch(() => {}))))).then(() => document.fonts.ready);
     return fontsReady;
   }
   function hexA(h, a) { const [r, g, b] = hexToRgb(h); return `rgba(${r},${g},${b},${a})`; }
@@ -451,7 +511,25 @@
     return (words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] || 'S').slice(0, 2)).toUpperCase();
   };
 
+  // Re-map a design from one palette to another (whole-design palette change).
+  // Each colour moves with its nearest palette role, keeping tints and shades.
+  function recolor(doc, from, to) {
+    const roles = ['p', 's', 'a', 'd', 'l'].filter((k) => isHex(from[k]) && isHex(to[k]));
+    const dist = (x, y) => { const a = hexToRgb(x), b = hexToRgb(y); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); };
+    const map = (c) => {
+      if (!isHex(c)) return c;
+      let best = null, bd = Infinity;
+      for (const k of roles) { const d = dist(c, from[k]); if (d < bd) { bd = d; best = k; } }
+      if (!best || bd > 120) return c;
+      const [r, g, b] = hexToRgb(c), [fr, fg, fb] = hexToRgb(from[best]), [tr, tg, tb] = hexToRgb(to[best]);
+      return rgbToHex(tr + (r - fr), tg + (g - fg), tb + (b - fb));
+    };
+    const paint = (f) => (f && f.stops ? { ...f, stops: f.stops.map(([o, c]) => [o, map(c)]) } : map(f));
+    return { ...doc, bg: paint(doc.bg), layers: doc.layers.map((l) => ({ ...l, fill: l.fill === undefined ? undefined : paint(l.fill), stroke: l.stroke && map(l.stroke), color: l.color && map(l.color) })) };
+  }
+
   root.Studio = Object.assign(root.Studio || {}, {
+    recolor,
     clamp, round, escXml, hash, rng, lid, isHex, mix, contrast, readableOn, luminance, lin, hexToRgb,
     PALETTES, palette, FONT_PAIRS, STYLE_FONTS, SCRIPT_FONT, FONT_FAMILIES, GOOGLE_FONTS_URL, fonts,
     ICONS, ICON_NAMES, iconFor, iconLayers, iconLayers3d, measure, wrap, fit, svg, toCanvas, png, ensureFonts, loadFonts, L, place, initials,

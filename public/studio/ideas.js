@@ -27,7 +27,7 @@
   const COMPOSITION = ['rule of thirds with clear negative space for the headline', 'centred symmetrical hero with breathing room', 'diagonal dynamic composition guiding the eye to the call to action', 'layered foreground, mid-ground and background for depth', 'minimal single focal object on a seamless background'];
   const MOOD = ['confident and premium', 'calm, warm and trustworthy', 'energetic and optimistic', 'sophisticated and understated', 'playful and friendly', 'bold and unforgettable'];
   const SUBJECT = {
-    social: 'a scroll-stopping campaign visual', canva: 'an eye-catching poster visual', logo: 'a symbol concept built around a {icon} motif',
+    social: 'a scroll-stopping campaign visual', quote: 'an illustrated quote graphic with a vintage outdoor or bold typographic illustration', canva: 'an eye-catching poster visual', logo: 'a symbol concept built around a {icon} motif',
     tshirt: 'a bold print graphic built around a {icon} motif', profile: 'a polished personal brand backdrop', icons: 'a cohesive set of {icon}-themed 3D icons',
     landing: 'a hero image for the landing page', business: 'a hero image for the business website', portfolio: 'a hero image for a creative portfolio',
     invitation: 'an elegant invitation backdrop', mockup: 'a realistic product mockup scene',
@@ -69,6 +69,7 @@
     tshirt: ['Stay curious.', 'Good vibes only.', 'Made for the bold.', 'Born to create.', 'Less talk, more art.', 'Keep it wild.', 'Find your light.', 'Dream loud.'],
     invitation: ['You’re invited to celebrate', 'Join us for an evening to remember', 'Save the date', 'Let’s celebrate together'],
     logo: ['Crafted with intention.', 'Quality you can feel.', 'Built to last.', 'Simply exceptional.'],
+    get quote() { return S.QUOTES ? Object.values(S.QUOTES).flat() : ['Stay wild']; },
     default: ['Make room for better ideas.', 'Designed to stand out.', 'Small details. Big impact.', 'Your brand, beautifully told.', 'Create more. Stress less.', 'Where great work begins.',
       'Built for people who care.', 'Ideas worth sharing.', 'The smarter way to grow.', 'Beautiful by design.', 'Bring your vision to life.', 'Effortless, every day.'],
   };
@@ -91,7 +92,7 @@
   function newCopy(c) {
     const copySeed = (c.copySeed || 0) + 1, r = S.rng(`${c.brand}|copy|${copySeed}`);
     const fill = (t) => t.replace('{audience}', c.audience || 'creators').replace('{brand}', c.brand || 'your brand');
-    const heads = (HEADLINES[c.category] || []).concat(HEADLINES.default);
+    const heads = c.category === 'quote' ? HEADLINES.quote : (HEADLINES[c.category] || []).concat(HEADLINES.default);
     let headline = r.pick(heads);
     if (headline === c.headline) headline = heads[(heads.indexOf(headline) + 1) % heads.length];
     const pool = [...ENTRIES].sort(() => r() - 0.5).slice(0, Math.max(3, (c.entries || []).length || 3));
