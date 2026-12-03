@@ -4,6 +4,7 @@
 </style></head><body><header><div>Signal Desk</div><span><a id="backLink" href="mockup-studio.html" style="color:inherit">Back to Mockup Studio</a></span></header><main><h1 id="title">Product mockups</h1><p>Upload a logo and see it on your product as you edit.</p><div class="layout">
 <figure class="preview"><nav class="tabs" aria-label="Mockup group" id="groups"></nav><nav class="tabs" aria-label="Mockup" id="surfaces"></nav><div class="stage"><canvas id="view" width="900" height="750" role="img" aria-label="Live product mockup"></canvas></div><figcaption class="foot"><div class="leftActions"><button id="front" aria-pressed="true">Front</button><button id="back" aria-pressed="false">Back</button><button id="reset">Reset position</button></div><button id="download" class="primary">Download PNG</button></figcaption></figure>
 <aside class="panel" aria-label="Mockup controls"><label class="upload">Upload logo<input id="logo" type="file" accept="image/png,image/svg+xml,image/webp,image/jpeg"></label><div id="status" class="status" role="status">Demo logo loaded. PNG, SVG, JPG or WebP.</div>
+<div class="section" id="variationSection" hidden><label for="logoVariation"><strong>Logo variation</strong></label><select id="logoVariation" style="width:100%;max-width:100%;padding:8px;font:inherit"><option value="">Choose a concept</option></select></div>
 <div class="section" id="colorSection"><strong>Shirt color</strong><div class="swatches" id="swatches"></div><div class="custom"><label for="color">Custom</label><input id="color" type="color" value="#263e32"><input id="hex" type="text" aria-label="Hex color" maxlength="7" value="#263E32"></div></div>
 <div class="section" id="headlinePanel" hidden><label for="productKind"><strong>Product type</strong></label><select id="productKind"><option value="general">Any product</option><option value="food">Food or drink</option><option value="apparel">Apparel</option><option value="home">Home and lifestyle</option></select><label for="headline"><strong>Headline</strong></label><input id="headline" maxlength="42" placeholder="Enter a short headline" style="width:100%;padding:8px;font:inherit"><div class="section"><label class="upload">Upload product photo<input id="productPhoto" type="file" accept="image/png,image/webp,image/jpeg"></label></div></div>
 <div class="section"><details><summary>Creative prompt</summary><p id="creativePrompt"></p></details></div><div class="section"><strong>Logo placement</strong><small>Drag on the mockup or use the sliders.</small><div id="position"></div></div>
@@ -54,7 +55,7 @@ byId('productKind').addEventListener('change',()=>{byId('creativePrompt').textCo
 let current=socialMode?'social-wide':'tee-front', lastTee='tee-front', logo=new Image(), pendingFrame=0, uploadRevision=0, drag=null;
 let color=colors.Forest;
 const sampleLogos={};
-let vectorSource=null;
+let vectorSource=null, importedVariations=[];
 let usingSample=true, productPhoto=null, photoRevision=0;
 const init=key=>({x:scenes[key].x*100,y:scenes[key].y*100,size:scenes[key].size,angle:0});
 function values(){if(!states.has(current))states.set(current,init(current));return states.get(current);}
@@ -252,7 +253,7 @@ byId('logo').addEventListener('change',async event=>{
   const revision=++uploadRevision,url=URL.createObjectURL(file);
   try{const next=await loadImage(url);if(revision!==uploadRevision)return;if(!next.naturalWidth)throw new Error('This logo has no image dimensions.');const source=file.type==='image/svg+xml'||/\.svg$/i.test(file.name)?await file.text():null;
     if(revision!==uploadRevision)return;
-    logo=next;usingSample=false;vectorSource=source;byId('status').textContent=file.name+' loaded.';sync();queue();}
+    logo=next;usingSample=false;vectorSource=source;byId('logoVariation').value='';byId('status').textContent=file.name+' loaded.';sync();queue();}
   catch(error){if(revision===uploadRevision)byId('status').textContent=error.message;}
   finally{URL.revokeObjectURL(url);event.target.value='';}
 });
@@ -309,15 +310,36 @@ const demo='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 160"><path 
 for(const [tone,fill] of [['light','#ece4cb'],['dark','#243b2e']]){
   loadImage('data:image/svg+xml,'+encodeURIComponent(demo.replaceAll('#ece4cb',fill))).then(image=>{sampleLogos[tone]=image;queue();});
 }
+async function applyLogoVariation(item){
+  const revision=++uploadRevision;
+  try{
+    const image=await loadImage('data:image/svg+xml,'+encodeURIComponent(item.svg));
+    if(revision!==uploadRevision)return;
+    logo=image;usingSample=false;vectorSource=item.svg;byId('status').textContent=item.label+' loaded.';sync();queue();
+  }catch{
+    if(revision===uploadRevision)byId('status').textContent='Could not open this variation. Choose another or upload an SVG.';
+  }
+}
+byId('logoVariation').addEventListener('change',event=>{
+  if(event.target.value==='')return;
+  const item=importedVariations[Number(event.target.value)];
+  if(item)applyLogoVariation(item);
+});
 if(fromLogo){
   try{
-    const svg=sessionStorage.getItem('signaldesk-live-logo');
-    if(svg){
-      const revision=uploadRevision;
-      loadImage('data:image/svg+xml,'+encodeURIComponent(svg)).then(image=>{
-        if(revision!==uploadRevision)return;
-        logo=image;usingSample=false;vectorSource=svg;byId('status').textContent='Logo Studio artwork loaded.';sync();queue();
-      }).catch(()=>{byId('status').textContent='Upload your logo to preview it.';});
+    const packed=JSON.parse(sessionStorage.getItem('signaldesk-live-logo-variations')||'null');
+    if(Array.isArray(packed?.items))importedVariations=packed.items.slice(0,12).filter(item=>typeof item?.svg==='string'&&typeof item.label==='string');
+    if(importedVariations.length){
+      const select=byId('logoVariation');
+      importedVariations.forEach((item,index)=>{
+        const option=document.createElement('option');option.value=String(index);option.textContent=item.label;select.append(option);
+      });
+      const selected=Math.max(0,Math.min(importedVariations.length-1,Number(packed.selected)||0));
+      select.value=String(selected);byId('variationSection').hidden=false;
+      applyLogoVariation(importedVariations[selected]);
+    }else{
+      const svg=sessionStorage.getItem('signaldesk-live-logo');
+      if(svg)applyLogoVariation({svg,label:'Logo Studio artwork'});
     }
   }catch{byId('status').textContent='Upload your logo to preview it.';}
 }
