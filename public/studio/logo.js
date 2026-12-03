@@ -89,7 +89,7 @@
   const REFERENCE_FRAMES = ['shield', 'folded-ribbon', 'negative-space', 'interwoven-initials', 'modular-blocks', 'compass', 'ring', 'offset-frame', 'arch', 'keystone', 'split-diamond', 'orbit', 'pill-badge', 'corner-bracket', 'sundial'];
 
   // ---------- constructions & logo types ----------
-  const TYPES = { lettermark: 'Lettermark', monogram: 'Monogram', wordmark: 'Wordmark', symbol: 'Symbol', combination: 'Combination Mark', emblem: 'Emblem' };
+  const TYPES = { lettermark: 'Lettermark', monogram: 'Monogram', wordmark: 'Wordmark', symbol: 'Pictorial', combination: 'Combination Mark', emblem: 'Emblem', abstract: 'Abstract', mascot: 'Mascot' };
   const CONSTRUCTIONS = { enclosed: 'Enclosed', integrated: 'Integrated', negative: 'Negative Space', custom: 'Custom Letterform', interlock: 'Interlocking Monogram', 'letter-icon': 'Letter + Icon', modular: 'Modular' };
   const INTEGRATED = { folded: 'Folded paper', interwoven: 'Interwoven', bars: 'Architectural bars' };
   const WORDMARK = { clean: 'Clean tracked', accent: 'Accent detail', split: 'Two-tone', underline: 'Underline swash' };
@@ -98,7 +98,7 @@
   const supported = (letters, set) => Array.from(letters.replace(/\s+/g, '')).every((ch) => set[ch.toUpperCase()]);
   function constructionsFor(spec) {
     const letters = deriveLetters(spec.name, spec.letters), n = letterCount(letters), out = [];
-    if (['wordmark', 'symbol', 'emblem'].includes(spec.type)) return out;
+    if (['wordmark', 'symbol', 'emblem', 'abstract', 'mascot'].includes(spec.type)) return out;
     if (n <= 3) out.push('enclosed', 'integrated', 'negative');
     if (n <= 3 && supported(letters, STROKE)) out.push('custom');
     if (n >= 2 && n <= 3) out.push('interlock');
@@ -318,6 +318,27 @@
     return out;
   }
 
+  const ORIGINAL_MARKS = {
+    orbit: ['M8 55C12 27 33 10 56 10L48 36C33 39 26 52 27 68L8 55Z','M92 45C88 73 67 90 44 90L52 64C67 61 74 48 73 32L92 45Z'],
+    prism: ['M9 72L45 8L61 36L37 79Z','M55 87L78 48L92 72L79 92Z'],
+    horizon: ['M8 63C28 30 53 21 92 18L78 39C50 41 32 51 16 74Z','M18 77C41 61 66 58 92 55L80 75C54 77 36 82 23 89Z'],
+    fox: ['M13 13L41 32L59 32L87 13L86 61L50 91L14 61Z','M17 53L50 72L83 53L50 86Z'],
+    owl: ['M9 15L32 26Q50 16 68 26L91 15L88 57Q87 86 50 94Q13 86 12 57Z','M18 49Q21 28 48 42L50 51L52 42Q79 28 82 49Q82 69 50 80Q18 69 18 49Z'],
+    bear: ['M15 45C-1 18 23 6 38 27Q50 24 62 27C77 6 101 18 85 45Q93 92 50 92Q7 92 15 45Z','M25 67Q25 50 50 50Q75 50 75 67Q73 86 50 88Q27 86 25 67Z'],
+  };
+  const MARK_CHOICES = { abstract: ['orbit','prism','horizon'], mascot: ['fox','owl','bear'] };
+  function originalMark(spec, pal, box) {
+    const mascot = spec.type === 'mascot', choices = MARK_CHOICES[spec.type];
+    const [body, detail] = ORIGINAL_MARKS[choices.includes(spec.treatment) ? spec.treatment : choices[0]];
+    const shape = (d, fill, key, name) => S.pathLayer(d, box, { vb: [100,100], fill, key, role: 'symbol', name });
+    const layers = [shape(body,pal.symbol,'mark-body',mascot?'Mascot silhouette':'Abstract silhouette'),shape(detail,pal.accent,'mark-detail','Accent shape')];
+    if (mascot) {
+      for (const eye of [35,65]) layers.push(L.circle(box.x+box.w*eye/100,box.y+box.h*.48,box.w*.038,pal.letter,{key:'eye-'+eye,role:'symbol',name:'Eye'}));
+      layers.push(shape('M45 66H55L50 72Z',pal.ink,'mascot-nose','Nose'));
+    }
+    return layers;
+  }
+
   function nameLayer(spec, pal, x, y, w, h, align = 'center') {
     const tf = typeface(spec), st = tf.st, caps = spec.type !== 'wordmark' || (spec.treatment || 'clean') === 'clean';
     const text = spec.name || 'Brand';
@@ -361,6 +382,7 @@
     let doc;
     if (spec.type === 'wordmark') doc = buildWordmark(spec, pal);
     else if (spec.type === 'emblem') doc = buildEmblem(spec, pal);
+    else if (MARK_CHOICES[spec.type]) doc = { w: SIZE, h: SIZE, layers: originalMark(spec, pal, box) };
     else if (spec.type === 'symbol') doc = { w: SIZE, h: SIZE, layers: buildSymbol(spec, pal, box) };
     else if (spec.type === 'combination') {
       const mark = spec.symbol ? buildSymbol(spec, pal, { x: 60, y: 60, w: 380, h: 380 }) : buildLetterMark(spec, pal, { x: 60, y: 60, w: 380, h: 380 });
@@ -498,9 +520,11 @@
       }
     } else if (type === 'wordmark') {
       Object.keys(WORDMARK).forEach((t, ti) => styles.forEach((st, si) => typos.forEach((ty, yi) => out.push({ ...base, type, treatment: t, style: st, typography: ty, palette: pals[(ti + si) % pals.length], score: ti + si * 2 + yi }))));
-    } else if (type === 'symbol') {
-      const order = [g.folded ? 'folded' : null, g.arch ? 'arch' : null, 'icon', 'abstract'].filter(Boolean);
-      [...new Set([...order, ...Object.keys(SYMBOLS)])].forEach((sy, i) => styles.forEach((st, si) => out.push({ ...base, type, symbol: sy, style: st, typography: typos[0], palette: pals[(i + si) % pals.length], score: i + si * 2 })));
+    } else if (MARK_CHOICES[type] || type === 'symbol') {
+      const choices = MARK_CHOICES[type] || [...new Set([g.icon,'mountain','sparkle','cup','leaf','bolt'])].filter(Boolean);
+      const offset = (base.seed % choices.length + choices.length) % choices.length;
+      choices.slice(offset).concat(choices.slice(0,offset)).forEach((t,i) => styles.forEach((st,si) =>
+        out.push({ ...base, type, treatment:t, ...(type==='symbol'?{symbol:'icon',icon:t}:{}), style:st, typography:typos[si%typos.length], palette:pals[(i+si)%pals.length], score:i+si*2 })));
     } else {
       ['circle', 'shield', 'ring'].forEach((f, i) => styles.forEach((st, si) => [null, g.folded ? 'folded' : 'icon'].forEach((sy, yi) => out.push({ ...base, type, frame: f, symbol: sy, style: st, typography: typos[(i + yi) % typos.length], palette: pals[(i + si) % pals.length], score: i + si * 2 + yi }))));
     }
@@ -560,7 +584,8 @@
     const parts = [TYPES[spec.type]];
     if (spec.construction) parts.push(CONSTRUCTIONS[spec.construction]);
     if (spec.type === 'wordmark') parts.push(WORDMARK[spec.treatment || 'clean']);
-    if (spec.symbol) parts.push(SYMBOLS[spec.symbol]);
+    if ((MARK_CHOICES[spec.type] || spec.type === 'symbol') && spec.treatment) parts.push(spec.treatment[0].toUpperCase() + spec.treatment.slice(1));
+    else if (spec.symbol) parts.push(SYMBOLS[spec.symbol]);
     const f = INTEGRATED[spec.frame] || FRAMES[spec.frame]?.name;
     if (f && spec.frame !== 'none') parts.push(f);
     parts.push(spec.style, { sans: 'Sans-serif', serif: 'Serif', mono: 'Monospace' }[spec.typography] || 'Sans-serif', PALETTES[+spec.palette || 0].name);
