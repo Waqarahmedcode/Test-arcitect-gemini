@@ -19,6 +19,8 @@
     const entries = (c.entries && c.entries.length ? c.entries : [{ title: 'Feature', detail: 'Describe the benefit.' }]).slice(0, 6);
     const portfolio = c.category === 'portfolio';
     const icons = entries.map((e) => S.iconFor(`${e.title} ${e.detail}`, e.title));
+    const poster = c.heroStyle === 'editorial-poster';
+    const price = String(c.heroPrice || '').trim();
     const photo = (c.photos || [])[0], photo2 = (c.photos || [])[1] || photo;
     const art = (cls) => `<div class="art ${cls}" aria-hidden="true"><span class="orb"></span><span class="tile">${iconSvg(S.iconFor(`${c.brand} ${c.headline}`, c.brand), '#ffffff', pal.d, pal.a)}</span><span class="dot"></span></div>`;
     const img = (p, cls, alt) => (p ? `<img class="${cls}" src="${esc(p.src)}" alt="${esc(alt)}" loading="lazy">` : art(cls));
@@ -36,6 +38,7 @@ nav .btn{margin-left:auto}nav ul+.btn{margin-left:0}.btn{display:inline-flex;ali
 .hero{padding:clamp(48px,8vw,110px) 0;display:grid;gap:56px;align-items:center;${centered ? 'text-align:center' : 'grid-template-columns:1.05fr 1fr'}}.hero p{font-size:1.15rem;max-width:560px${centered ? ';margin-inline:auto' : ''}}.hero .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px${centered ? ';justify-content:center' : ''}}
 .proof{margin-top:22px;font-size:.92rem;color:var(--muted)}.proof b{color:var(--a)}
 .hero-media{border-radius:32px;overflow:hidden;aspect-ratio:${centered ? '21/9' : '5/5.2'};box-shadow:0 30px 70px color-mix(in srgb,var(--d) 22%,transparent)}.hero-media img{width:100%;height:100%;object-fit:cover}
+.hero.editorial-poster{gap:clamp(24px,5vw,72px)}.hero.editorial-poster h1{font-family:Impact,'Arial Narrow',sans-serif;font-size:clamp(3.2rem,8vw,8.8rem);line-height:.88;letter-spacing:-.018em;text-transform:uppercase;overflow-wrap:anywhere}.hero.editorial-poster .hero-media{border-radius:8px;box-shadow:none}.hero-price{font-size:1.2rem;font-weight:750;color:var(--ink)}
 .art{position:relative;width:100%;height:100%;min-height:260px;background:linear-gradient(140deg,var(--s),color-mix(in srgb,var(--p) 55%,white));overflow:hidden}.art .orb{position:absolute;width:52%;aspect-ratio:1;right:12%;top:22%;border-radius:50%;background:linear-gradient(135deg,color-mix(in srgb,var(--p) 75%,white),var(--p));box-shadow:0 30px 60px color-mix(in srgb,var(--d) 30%,transparent)}.art .tile{position:absolute;left:10%;top:12%;width:26%;aspect-ratio:1;border-radius:24%;background:linear-gradient(160deg,color-mix(in srgb,var(--a) 70%,white),var(--a));transform:rotate(-10deg);display:grid;place-items:center;box-shadow:0 18px 40px color-mix(in srgb,var(--d) 22%,transparent)}.art .tile .ic{width:58%}.art .dot{position:absolute;width:16%;aspect-ratio:1;border-radius:50%;left:22%;bottom:14%;background:linear-gradient(120deg,#fff,var(--s))}
 .logos{border-block:1px solid color-mix(in srgb,var(--ink) 8%,transparent);background:var(--card)}.logos .wrap{display:flex;justify-content:space-around;flex-wrap:wrap;gap:20px;padding:26px 0;font-family:var(--h);font-size:1.3rem;opacity:.55}
 section{padding:clamp(56px,8vw,100px) 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:24px;margin-top:40px}
@@ -87,7 +90,7 @@ nav ul a.on{opacity:1;color:var(--p)}
     const homeSections = { hero: null, logos: null, features: null, products, about: null, quotes, pricing: null, faq: faqHtml, cta: ctaBand };
     return head(`${c.brand} — ${c.headline}`) + nav + (() => {
       const parts = {};
-      parts.hero = `<header class="wrap hero" id="top"><div><div class="eyebrow">${esc(c.audience)}</div><h1>${esc(c.headline)}</h1><p>${esc(c.description)}</p><div class="actions"><a class="btn" href="contact.html">${esc(c.cta)} →</a><a class="btn ghost" href="about.html">About us</a></div><div class="proof"><b>★★★★★</b> Loved by 2,000+ customers</div></div><div class="hero-media">${img(photo, '', c.headline)}</div></header>
+      parts.hero = `<header class="wrap hero${poster ? ' editorial-poster' : ''}" id="top"><div><div class="eyebrow">${esc(c.audience)}</div><h1>${esc(c.headline)}</h1><p>${esc(c.description)}</p>${poster && price ? `<p class="hero-price">${esc(price)}</p>` : ''}<div class="actions"><a class="btn" href="contact.html">${esc(c.cta)} →</a><a class="btn ghost" href="about.html">About us</a></div><div class="proof"><b>★★★★★</b> Loved by 2,000+ customers</div></div><div class="hero-media">${img(photo, '', c.headline)}</div></header>
 `;
       parts.logos = `<div class="logos"><div class="wrap"><span>Northwind</span><span>Lumen</span><span>Atlas &amp; Co</span><span>Veridian</span><span>Kestrel</span></div></div>`;
       parts.features = `<section id="features"><div class="wrap"><div class="eyebrow">${portfolio ? 'Selected work' : 'Features'}</div><h2>${portfolio ? 'Projects with purpose.' : 'Everything you need, beautifully done.'}</h2><div class="grid">${entries.map((e, i) => `<article class="card"><div class="badge">${icon3d(icons[i], pal)}</div><h3>${esc(e.title)}</h3><p>${esc(e.detail)}</p></article>`).join('')}</div></div></section>`;
