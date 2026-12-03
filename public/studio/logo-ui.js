@@ -303,7 +303,19 @@
     else if (a === 'liveMockups' && sel()) {
       const spec = sel();
       try {
-        sessionStorage.setItem('signaldesk-live-logo', masterSvg(spec, docOf(spec)));
+        const selected = L0.selected;
+        const active = masterSvg(spec, docOf(spec));
+        sessionStorage.removeItem('signaldesk-live-logo-variations');
+        sessionStorage.setItem('signaldesk-live-logo', active);
+        try {
+          const items = L0.concepts.slice(0, 12).map((concept, i) => ({
+            label: (i + 1) + ' · ' + Lg().describe(concept),
+            svg: i === selected ? active : masterSvg(concept, docOf(concept)),
+          }));
+          sessionStorage.setItem('signaldesk-live-logo-variations', JSON.stringify({ items, selected }));
+        } catch {
+          toast('The selected logo will open. Other concepts are too large to carry over.');
+        }
       } catch {
         toast('Could not carry your logo over. Export it and upload it in Mockup Studio.');
         return;
