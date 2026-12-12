@@ -244,3 +244,21 @@ test('carousel third page retains its own headline and body across all native la
   assert.match(joined,/second panel body/);
  }
 });
+
+test('website families vary hero structure and share a supplied logo across all pages',()=>{
+ const c={category:'business',brand:'Fixture brand',headline:'Real product',description:'Private fixture',cta:'Read more',siteLogo:{src:'data:image/png;base64,QUJD'},photos:[{src:'data:image/png;base64,REVG'}],products:[{name:'Desk kit',price:'500 PKR',photo:{src:'data:image/png;base64,R0hJ'}}]};
+ const families=[0,1,2].map(variant=>Studio.sitePages({...c,variant}));
+ for(const page of families.flat())assert.equal([...page.html.matchAll(/<img class="brand-logo"/g)].length,2);
+ const home=families.map(f=>f[0].html);
+ for(const [x,name] of ['split','editorial','catalog'].entries()){
+  assert.match(home[x],new RegExp('hero hero-'+name));
+  assert.match(home[x],/500 PKR/);
+  assert.match(home[x],/R0hJ/);
+ }
+ const section=x=>x.slice(x.indexOf('<header class="wrap hero'),x.indexOf('</header>'));
+ assert.ok(section(home[1]).indexOf('hero-media')<section(home[1]).indexOf('<h1>'));
+ assert.ok(section(home[0]).indexOf('hero-media')>section(home[0]).indexOf('<h1>'));
+ assert.match(section(home[2]),/catalog-product/);
+ const noLogo=Studio.sitePages({...c,siteLogo:{src:'javascript:alert(1)'}})[0].html;
+ assert.ok(!noLogo.includes('javascript:alert(1)'));
+});

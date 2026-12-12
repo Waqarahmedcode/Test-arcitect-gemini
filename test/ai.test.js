@@ -132,3 +132,16 @@ test('logo AI requires consent, keeps scope specific and returns unique vector i
  assert.ok((await res.json()).concepts.every(x=>!x.svg));
  assert.equal((await ai.POST(req(config,{...input,confirmed:true,recent:[forms[0]]},c))).status,502);
 });
+
+test('AI website directions are an opt-in text call, preserve fixed rules and return three different families',async()=>{
+ const c=(await save(open)).split(';')[0],body={action:'websiteIdeas',provider:'openai',model:open.text,category:'portfolio',notes:'Use a restrained style'};
+ assert.equal((await ai.POST(req(config,body,c))).status,409);
+ const family=['split','editorial','catalog'], motif=['soft','square','cut'];
+ let count=0;globalThis.fetch=async(url,opt)=>{
+  count++;assert.equal(url,'https://api.openai.com/v1/responses');assert.match(JSON.parse(opt.body).input,/Keep existing branding, photos, prices, copy, and links/);
+  const concepts=family.map((f,i)=>({family:f,motif:motif[i],style:'Editorial',name:'Direction '+i,reason:'Intent',html:'<script>x</script>'}));
+  return new Response(JSON.stringify({output:[{content:[{type:'output_text',text:JSON.stringify({concepts})}]}]}));
+ };
+ const response=await ai.POST(req(config,{...body,confirmed:true},c));assert.equal(response.status,200);
+ const out=await response.json();assert.equal(count,1);assert.equal(out.concepts.length,3);assert.ok(out.concepts.every(x=>!x.html));
+});
