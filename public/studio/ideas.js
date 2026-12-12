@@ -101,6 +101,26 @@
 
   S.DIRECTIONS = DIRECTIONS;
   S.brief = brief;
+  function visualOptions(c, instruction = '', count = 3) {
+    const names=S.variants(c.category)||[], website=['business','portfolio','landing'].includes(c.category);
+    const n=Math.min(Math.max(1,Number(count)||1),4,website?3:names.length||3);
+    const note=typeof instruction==='string'?instruction.trim().slice(0,800):'';
+    const styles={minimal:'Minimal',bold:'Bold',editorial:'Editorial','soft studio':'Soft studio'};
+    const hint=styles[/\b(minimal|bold|editorial|soft studio)\b/i.exec(note)?.[1].toLowerCase()];
+    const orient=/\b(square|portrait|landscape)\b/i.exec(note)?.[1].toLowerCase();
+    let draft=structuredClone(c);
+    return Array.from({length:n},(_,i)=>{
+      draft=newIdea(draft);
+      const variant=website?i:names.length?((+c.variant||0)+i+1)%names.length:i;
+      const next={...draft,variant,customVisualInstruction:note,
+        ...(website?{heroStyle:i===2?'editorial-poster':'default'}:{}),
+        ...(hint?{style:hint,fontPair:String((S.STYLE_FONTS[hint]||[0])[0])}:{}),
+        ...(orient?{format:orient[0].toUpperCase()+orient.slice(1)}:{})};
+      next.prompt=brief(next)+(note?'\n\nCustom instructions: '+note:'');
+      return {config:next,label:website?['Classic split','Centered hero','Dark editorial'][i]:(names[variant]||next.direction)};
+    });
+  }
   S.newIdea = newIdea;
+  S.visualOptions = visualOptions;
   S.newCopy = newCopy;
 })(typeof window !== 'undefined' ? window : globalThis);

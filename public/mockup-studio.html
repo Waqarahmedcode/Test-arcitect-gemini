@@ -60,6 +60,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
       <div class="group"><h2>Your own garment photo (optional)</h2>
         <label>Photo for this side <input type="file" id="photo" accept="image/png,image/jpeg,image/webp"></label>
         <button id="clearPhoto">Use built-in garment</button>
+        <button type="button" id="mockupLooks">Show 3 local looks</button><div id="mockupLookChoices" class="row"></div>
+        <details><summary>Optional AI garment photo</summary>
+          <p class="small">Generate a blank garment, then place your print separately. Each request can cost API credits.</p>
+          <label>Image instructions <textarea id="mockupPrompt" rows="3" style="width:100%">Realistic studio photograph of a blank garment, neutral lighting, visible textile and folds, no logo or text.</textarea></label>
+          <label>Provider &amp; model <select id="mockupProvider"><option value="">Check saved providers</option></select></label>
+          <div class="row"><button type="button" id="mockupCheck">Load saved models</button><button type="button" id="mockupGenerate" disabled>Generate one photo</button><button type="button" id="mockupCopy">Copy prompt</button></div>
+          <p class="small">No key? Generate elsewhere and upload the photo above.</p>
+        </details>
       </div>
       <p class="status small" id="status" role="status"></p>
     </section>
@@ -288,6 +296,43 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     catch { status('This photo could not be opened.'); }
   });
   $('#clearPhoto').addEventListener('click', () => { state.sides[state.side].photo = null; renderAll(); });
+  let lookIndex=0;
+  $('#mockupLooks').onclick=()=>{
+    const list=$('#mockupLookChoices');list.replaceChildren();
+    for(let i=0;i<3;i++){
+      const index=(lookIndex+i*3)%GARMENT_COLORS.length, color=GARMENT_COLORS[index];
+      const b=document.createElement('button');b.type='button';b.textContent=['Clean studio','Deep contrast','Soft neutral'][i]+' '+color;
+      b.style.borderBottom='4px solid '+color;
+      b.onclick=()=>{state.color=color;renderAll();status('Local colour applied. No API used.');};
+      list.append(b);
+    }
+    lookIndex=(lookIndex+1)%GARMENT_COLORS.length;
+  };
+  const picker=$('#mockupProvider'),generate=$('#mockupGenerate');
+  let available={};
+  picker.onchange=()=>generate.disabled=!picker.value;
+  $('#mockupCheck').onclick=async()=>{
+    try{
+      const r=await fetch('/api/ai/image',{cache:'no-store'}),j=await r.json();
+      if(!r.ok||!j.ok)throw Error();
+      available=j.providers||{};picker.replaceChildren(new Option('Choose saved model',''));
+      for(const [p,v] of Object.entries(available)) if(v.saved)picker.add(new Option((p==='gemini'?'Gemini':'OpenAI')+' · '+v.image,p));
+      generate.disabled=true;status(j.available?'Choose a model. No image was requested.':'No saved provider. Use the main app Settings or upload your image.');
+    }catch{status('Could not check creative providers. The local preview still works.');}
+  };
+  $('#mockupCopy').onclick=async()=>{const p=$('#mockupPrompt');try{await navigator.clipboard.writeText(p.value);status('Prompt copied.');}catch{p.select();status('Copy the selected instructions.');}};
+  generate.onclick=async()=>{
+    const provider=picker.value,model=available[provider]?.image,prompt=$('#mockupPrompt').value.trim(),side=state.side;
+    if(!model||prompt.length<8){status('Choose a model and add image instructions.');return;}
+    if(!confirm('Generate one garment photo with '+model+'? This can use paid API credits.'))return;
+    generate.disabled=true;picker.disabled=true;status('Generating one garment photo…');
+    try{
+      const r=await fetch('/api/ai/image',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({provider,model,prompt,transparent:false,confirmed:true})});
+      const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error?.message||'Generation failed.');
+      state.sides[side].photo=await loadImg(j.image);renderAll();status('Generated photo applied to '+side+'. Artwork remains separate.');
+    }catch(e){status(e.message);}finally{picker.disabled=false;generate.disabled=!picker.value;}
+  };
+
 
   function download(canvas, name) {
     canvas.toBlob((blob) => { if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); }, 'image/png');

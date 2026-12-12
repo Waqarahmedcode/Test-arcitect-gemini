@@ -74,3 +74,11 @@ test('explicit per-image confirmation selects a single provider with no fallback
   const fail=await ai.POST(req(image,{...body,confirmed:true},c));
   assert.equal(fail.status,502);assert.ok(!(await fail.text()).includes(dummy));assert.equal(n,2);
 });
+
+test('the same preview host reopens a saved key over a later request without a provider call', async()=>{
+  const c=(await save(gem)).split(';')[0];
+  for(const suffix of ['?refresh=1','?build=next']){
+    const r=await ai.GET(req(config+suffix,null,c));
+    assert.equal((await r.json()).providers.gemini.saved,true);
+  }
+});

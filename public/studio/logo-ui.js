@@ -93,7 +93,7 @@
     const pal = Lg().palette(s), cs = Lg().checks(s, d), v = Lg().variants(s, d), tf = Lg().STYLES[s.style] || Lg().STYLES.Editorial;
     const lettersLayer = d.layers.find((l) => l.key === 'letters') || d.layers.find((l) => l.key === 'name');
     const fonts = [...new Set([...S.FONT_FAMILIES, 'Space Mono'])];
-    return `<section class="card stack" aria-labelledby="lg3"><div class="row between"><h2 id="lg3">3 · Edit &amp; export</h2><div class="row"><button data-lg="undo" ${undo.length ? '' : 'disabled'}>↶ Undo</button><button data-lg="reset">Reset edits</button><button class="primary" data-lg="save">💾 Save revision</button></div></div>
+    return `<section class="card stack" aria-labelledby="lg3"><div class="row between"><h2 id="lg3">3 · Edit &amp; export</h2><div class="row"><button data-lg="undo" ${undo.length ? '' : 'disabled'}>↶ Undo</button><button data-lg="reset">Reset edits</button><button class="primary" data-lg="save">💾 Save revision</button><button type="button" data-lg="creativeArt">Optional image layer</button></div></div>
       <p class="small">${esc(Lg().describe(s))}${state.selectedProduct && current()?.config?.logoStudio ? ` · saved as product “${esc(current().config.brand)}” (${current().versions.length} revisions)` : ''}</p>
       <div class="lg-edit">
         <div>${editing ? '<div id="lgEditor"></div>' : `<div class="lg-stage">${svgImg(d)}</div><div class="row"><button class="primary" data-lg="edit" data-index="${ls().selected}">✎ Edit layers in the native editor</button></div>`}</div>
@@ -289,6 +289,15 @@
       setSel(Lg().change(sel(), patch)); render(); return; }
     if (a === 'generate') generate(false);
     else if (a === 'more') generate(true);
+    else if (a === 'creativeArt') {
+      const selected=sel();if(!selected)return;
+      photoDialog(p=>{
+        if(sel()!==selected)return;
+        const d=docOf(selected),w=Math.round(d.w*.46),h=Math.round(d.h*.46);
+        d.layers.push({type:'image',key:'creative-'+uid(),name:'Optional image layer',src:p.src,iw:p.iw,ih:p.ih,x:(d.w-w)/2,y:(d.h-h)/2,w,h});
+        setSel(Lg().absorb(selected,d));editing=true;save();render();
+      },{title:'Logo artwork layer',openAI:true,prompt:'Create a separate artwork layer for '+selected.name+'. Direction: '+(selected.keywords||selected.style||'minimal')+'. No lettering or watermark.'});
+    }
     else if (a === 'select') { L0.selected = +b.dataset.index; undo = []; mocks = {}; editing = false; save(); render(); }
     else if (a === 'edit') { L0.selected = +b.dataset.index; editing = true; save(); render(); $('#lgEditor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (a === 'restore') { const c = L0.history[+b.dataset.h][+b.dataset.c]; L0.history.unshift(L0.concepts); L0.concepts = [JSON.parse(JSON.stringify(c)), ...L0.concepts.filter((x) => Lg().sig(x) !== Lg().sig(c))].slice(0, CONCEPT_COUNT); L0.selected = 0; save(); render(); }

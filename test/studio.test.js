@@ -164,3 +164,21 @@ test('catalog labels include platform, format, sizes with aspect ratio and inclu
   assert.ok(info.sizes.some((s) => s.includes('1500×1800 (5:6)')));
   assert.ok(info.files.includes('Print file (light shirts)'));
 });
+
+test('website comparison shows three layouts without rewriting prices, assets or copy',()=>{
+  const c={category:'portfolio',brand:'Fixture Studio',headline:'Keep this headline',audience:'B2B',heroPrice:'PKR 5000',photos:[{src:'data:image/png;base64,QUJD'}]};
+  const list=Studio.visualOptions(c,'Minimal landscape; leave room for headline');
+  assert.equal(list.length,3);
+  assert.equal(new Set(list.map(v=>v.config.variant)).size,3);
+  assert.equal(new Set(list.map(v=>Studio.sitePages(v.config)[0].html)).size,3);
+  assert.ok(list.every(v=>v.config.headline===c.headline&&v.config.heroPrice===c.heroPrice&&v.config.photos[0].src===c.photos[0].src));
+  assert.ok(list.every(v=>v.config.format==='Landscape'&&v.config.style==='Minimal'&&v.config.prompt.includes('leave room for headline')));
+  assert.equal(c.format,undefined);
+});
+test('visual categories get distinct native variants without a provider',()=>{
+  for(const category of ['social','tshirt','logo','planner','mockup']){
+    const list=Studio.visualOptions({brand:'Fixture Studio',category,headline:'Keep the name'});
+    assert.ok(list.length>=2, category);
+    assert.equal(new Set(list.map(v=>v.config.variant)).size,list.length, category);
+  }
+});
