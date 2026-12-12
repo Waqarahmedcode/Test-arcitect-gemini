@@ -91,3 +91,17 @@ test('custom directions preserve exact name or initials and create different vec
   assert.ok(d.every(x=>x.layers.some(y=>y.type==='text')));
  }
 });
+
+test('moving an AI accent then renaming keeps exact accent and layer stacking',()=>{
+ const plan={name:'Corner',form:'open-corner',style:'Minimal',typography:'serif',ink:'#224433',accent:'#754423'};
+ const [sp]=Studio.logo.customDirections({name:'Old name',type:'wordmark'},[plan]);
+ let d=Studio.logo.build(sp);
+ let accent=d.layers.find(x=>x.key==='dir-a'), word=d.layers.find(x=>x.key==='name');
+ accent={...accent,x:accent.x+38};word={...word,text:'New name'};
+ d.layers=[accent,...d.layers.filter(x=>x!==undefined&&x.key!=='dir-a'&&x.key!=='name'),word];
+ const next=Studio.logo.absorb(sp,d),reopened=Studio.logo.build(JSON.parse(JSON.stringify(next)));
+ assert.equal(next.name,'New name');
+ assert.equal(reopened.layers.find(l=>l.key==='dir-a').x,accent.x);
+ assert.equal(reopened.layers[0].key,'dir-a');
+ assert.equal(reopened.layers.at(-1).key,'name');
+});

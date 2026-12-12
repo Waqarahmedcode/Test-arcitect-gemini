@@ -438,27 +438,33 @@
     const doc = baseDoc(spec), ov = spec.overrides || {};
     doc.layers = doc.layers.map((l) => (ov[l.key] ? { ...l, ...ov[l.key] } : l));
     for (const x of spec.extras || []) doc.layers.push({ ...x });
+    if (Array.isArray(spec.layerOrder)&&spec.layerOrder.length) {
+      const order=new Map(spec.layerOrder.map((k,i)=>[k,i]));
+      doc.layers.sort((a,b)=>(order.get(a.key)??Number.MAX_SAFE_INTEGER)-(order.get(b.key)??Number.MAX_SAFE_INTEGER));
+    }
     doc.logo = { spec: JSON.parse(JSON.stringify({ ...spec, overrides: undefined, extras: undefined })) };
     return doc;
   }
   // Compare an edited doc with the generated base: returns the overrides/extras to store
   function diff(spec, edited) {
-    const base = baseDoc(spec), byKey = new Map(base.layers.map((l) => [l.key, l])), overrides = {}, extras = [];
+    const base = baseDoc(spec), byKey = new Map(base.layers.map((l) => [l.key, l])), overrides = {}, extras = [], layerOrder = [];
     for (const l of edited.layers) {
       // generated layers keep their stable id 'k-<key>'; anything else (added, duplicated) is an extra
       const b = l.key && l.id === 'k-' + l.key && byKey.get(l.key);
-      if (!b) { const key = l.key && !byKey.has(l.key) ? l.key : `extra-${extras.length}-${String(l.id).slice(-4)}`; extras.push({ ...l, key, id: l.id }); continue; }
+      if (!b) { const key = l.key && !byKey.has(l.key) ? l.key : `extra-${extras.length}-${String(l.id).slice(-4)}`; extras.push({ ...l, key, id: l.id }); layerOrder.push(key); continue; }
+      layerOrder.push(b.key);
       const o = {};
       for (const k of EDITABLE) if (l[k] !== undefined && JSON.stringify(l[k]) !== JSON.stringify(b[k])) o[k] = l[k];
       if (Object.keys(o).length) overrides[l.key] = o;
     }
     for (const b of base.layers) if (!edited.layers.some((l) => l.id === 'k-' + b.key)) overrides[b.key] = { hidden: true };
-    return { overrides, extras };
+    return { overrides, extras, layerOrder };
   }
   // Apply a structural change (letters, frame, construction, style, typography, palette, edges)
   function change(spec, patch) {
     const next = { ...spec, ...patch, overrides: { ...(spec.overrides || {}) } };
-    const structural = ['letters', 'name', 'frame', 'construction', 'type', 'treatment', 'symbol', 'icon'].some((k) => k in patch);
+    const structural = ['frame', 'construction', 'type', 'treatment', 'symbol', 'icon'].some((k) => k in patch);
+    const rename = 'letters' in patch || 'name' in patch;
     const typeChange = ['style', 'typography', 'font'].some((k) => k in patch);
     for (const key of Object.keys(next.overrides)) {
       const o = { ...next.overrides[key] };
@@ -466,6 +472,7 @@
       if ('palette' in patch) COLOR_KEYS.forEach((k) => delete o[k]);
       // new letters or base shape: recompute dependent geometry; letter text follows the input
       if (structural) { GEOMETRY_KEYS.forEach((k) => delete o[k]); delete o.text; delete o.name; }
+      else if (rename && /^(?:name(?:-2)?|letters|glyph-\d+|letter-\d+)$/.test(key)) { GEOMETRY_KEYS.forEach((k) => delete o[k]); delete o.text; }
       if (typeChange) ['font', 'weight', 'size', 'ls', 'sw'].forEach((k) => delete o[k]);
       if (Object.keys(o).length) next.overrides[key] = o; else delete next.overrides[key];
     }
@@ -473,8 +480,8 @@
   }
   // Edits to the letters text in the editor update the input itself (so geometry recomputes)
   function absorb(spec, edited) {
-    const { overrides, extras } = diff(spec, edited);
-    let next = { ...spec, overrides, extras };
+    const { overrides, extras, layerOrder } = diff(spec, edited);
+    let next = { ...spec, overrides, extras, layerOrder };
     const lo = overrides.letters;
     if (lo && typeof lo.text === 'string' && ['lettermark', 'monogram', 'combination'].includes(spec.type)) next = change(next, { letters: lo.text });
     const no = overrides.name;

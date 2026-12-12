@@ -42,7 +42,7 @@
         <label class="field"><span>Letters or initials (optional — overrides “${esc(Lg().deriveLetters(inp.name))}”)</span><input data-lg-input="letters" value="${esc(inp.letters || '')}" maxlength="3" placeholder="${esc(Lg().deriveLetters(inp.name))}"></label>
         <label class="field"><span>Industry (optional)</span><input data-lg-input="industry" value="${esc(inp.industry || '')}" placeholder="e.g. Interior Design"></label>
         <label class="field"><span>Keywords (optional)</span><input data-lg-input="keywords" value="${esc(inp.keywords || '')}" placeholder="e.g. folded paper, warm"></label>
-        <label class="field"><span>Logo type</span><select data-lg-input="type">${types.map((t) => `<option value="${t}" ${t === inp.type ? 'selected' : ''}>${Lg().TYPES[t]}</option>`).join('')}</select></label>
+        <label class="field"><span>Starting style</span><select data-lg-input="style"><option value="">Automatic</option>${Lg().STYLE_NAMES.map(n=>`<option value="${esc(n)}" ${inp.style===n?'selected':''}>${esc(n==='Vintage'?'Vintage / Retro':n)}</option>`).join('')}</select></label><label class="field"><span>Logo type</span><select data-lg-input="type">${types.map((t) => `<option value="${t}" ${t === inp.type ? 'selected' : ''}>${Lg().TYPES[t]}</option>`).join('')}</select></label>
         <details><summary>Logo type guide</summary><p class="small"><b>Wordmark</b> — brand name. <b>Lettermark</b> — initials. <b>Pictorial</b> — recognizable icon. <b>Combination</b> — text and symbol. <b>Emblem</b> — a badge. <b>Abstract</b> — geometric mark. <b>Mascot</b> — character. <b>Monogram</b> — joined initials.</p></details>
         <div class="field"><span>Using letters</span><b style="font-size:1.4rem">${esc(letters)}</b></div></div>
         <div class="row"><button class="primary" data-lg="generate">✦ Generate 6 concepts</button><button type="button" data-lg="customAI">AI: New logo directions</button><button type="button" data-lg="newBrief">New logo brief</button>${L0.concepts.length ? `<button data-lg="more">↻ New concepts (keeps these)</button>` : ''}</div></section>`;
@@ -125,7 +125,7 @@
         palette: undefined,
         onChange: (d) => { const before = sel(), next = Lg().absorb(before, d); setSel(next); if (next.letters !== before.letters || next.name !== before.name) { render(); } },
         onDone: () => { editing = false; save(); render(); },
-        onReset: () => { setSel({ ...sel(), overrides: {}, extras: [] }); render(); },
+        onReset: () => { setSel({ ...sel(), overrides: {}, extras: [], layerOrder: [] }); render(); },
         onPhotoRequest: (cb) => photoDialog(cb),
       });
     }
@@ -293,7 +293,7 @@
     state.config = { ...p.config, brand: s.name, logoStudio: structuredClone(L0) };
     snapshot(p);
     p.versions[p.versions.length - 1].label = Lg().describe(s);
-    state.config = cfgBackup; save(); render(); toast('Revision saved — reopen it any time from the Library');
+    state.config = cfgBackup; const saved=save(); render(); if(saved)toast('Revision saved — reopen it any time from the Library');
   }
 
   document.addEventListener('input', (e) => {
@@ -343,7 +343,7 @@
     else if (a === 'edit') { L0.selected = +b.dataset.index; editing = true; save(); render(); $('#lgEditor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (a === 'restore') { const c = L0.history[+b.dataset.h][+b.dataset.c]; L0.history.unshift(L0.concepts); L0.concepts = [JSON.parse(JSON.stringify(c)), ...L0.concepts.filter((x) => Lg().sig(x) !== Lg().sig(c))].slice(0, CONCEPT_COUNT); L0.selected = 0; save(); render(); }
     else if (a === 'undo') { const prev = undo.pop(); if (prev) { L0.concepts[L0.selected] = JSON.parse(prev); mocks = {}; save(); render(); } }
-    else if (a === 'reset') { if (confirm('Remove your manual edits from this concept?')) { setSel({ ...sel(), overrides: {}, extras: [], colors: {} }); render(); } }
+    else if (a === 'reset') { if (confirm('Remove your manual edits from this concept?')) { setSel({ ...sel(), overrides: {}, extras: [], colors: {}, layerOrder: [] }); render(); } }
     else if (a === 'save') saveRevision();
     else if (a === 'batch') runBatch(+$('#lgBatchN').value);
     else if (a === 'cancel') { if (batchRun) batchRun.cancel = true; }

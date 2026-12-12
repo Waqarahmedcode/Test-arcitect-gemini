@@ -234,3 +234,13 @@ test('structured AI social plans change composition, but render as editable nati
  assert.equal(new Set(first.map(d=>{const l=d.layers.find(x=>x.name==='Headline');return [l.x,l.y,l.w].join(',')})).size,3);
  for(const files of options)assert.ok(files.every(f=>f.doc.layers.every(l=>!(['x','y','w','h'].some(k=>typeof l[k]==='number'&&!Number.isFinite(l[k]))))));
 });
+
+test('carousel third page retains its own headline and body across all native layouts',()=>{
+ const c={category:'social',brand:'Fixture',headline:'Cover headline',description:'Cover body',cta:'Open',audience:'Readers',entries:[{title:'First panel title',detail:'First panel body'},{title:'Second panel title',detail:'Second panel body'}]};
+ for(const platform of ['instagram','linkedin'])for(let variant=0;variant<6;variant++){
+  const f=Studio.designs({...c,socialPlatform:platform,variant}).find(x=>x.key.endsWith('-page-3'));
+  const joined=f.doc.layers.filter(x=>x.type==='text').map(x=>String(x.text).toLowerCase()).join('|');
+  assert.match(joined,/second panel title/);
+  assert.match(joined,/second panel body/);
+ }
+});

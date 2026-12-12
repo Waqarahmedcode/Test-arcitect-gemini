@@ -622,7 +622,16 @@
         const extra=entries[n-1];
         const c={...ctx.c, headline:n===0?ctx.c.headline:extra?.title||['','The details','Next steps'][n], description:n===0?ctx.c.description:extra?.detail||ctx.c.description};
         const label=mark+' page '+(n+1);
-        out.push({key:'social-'+platform+'-page-'+(n+1),label,doc:socialLayout({...ctx,c,v:(Number(ctx.v)+n+1)%6},W,H,label)});
+        const pageCtx={...ctx,c,v:(Number(ctx.v)+n+1)%6};
+        let rendered=socialLayout(pageCtx,W,H,label);
+        const title=String(c.headline||'').trim();
+        const text=rendered.layers.filter(l=>l.type==='text').map(l=>String(l.text||'').toLowerCase());
+        const body=String(c.description||'').trim().toLowerCase();
+        if((title&&!text.includes(title.toLowerCase()))||(body&&!text.includes(body))){
+          // Story/carousel pages must carry source headings even in body-first visual styles.
+          rendered=socialLayout({...pageCtx,v:0,c:{...c,aiSocialPlan:null}},W,H,label);
+        }
+        out.push({key:'social-'+platform+'-page-'+(n+1),label,doc:rendered});
       }
     }
     return out;
