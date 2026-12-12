@@ -66,7 +66,7 @@ keyword-matched icons (e.g. "coffee" → cup).
 - **Listing drafts**: title, description, price, currency, platform, tags and asset checklist, saved
   per product and usable without mockups. Publishing stays disabled until a seller account is
   connected and always asks for confirmation.
-- **Optional services**: `/api/ai/image` generates artwork with `OPENAI_API_KEY` or `GEMINI_API_KEY`
+- **Optional services**: `/api/ai/image` generates artwork with an explicit selection in Settings → Creative APIs
   (server-side only) and returns it as a replaceable layer; without keys everything else works.
   **Remove background** on photo layers shows a before/after preview before applying.
 - **Asset pack import** (Settings): a ZIP of SVG/PNG/JPG becomes editable presets — SVG text and simple
@@ -169,3 +169,9 @@ in the browser, and the Canva card says the server is not available.
 - Fixed: SVGs failed to render when the brand name contained `&`, which includes the default
   "Form & Field". The name was escaped and then uppercased into `&AMP;`. This also broke **PNG preview**.
 - Removed the four duplicate HTML copies. The REVEL and fall-line-house files are separate projects and were not copied.
+
+## Creative API settings (Preview)
+
+- Settings → Creative APIs sits next to Canva and does not change Canva OAuth. Paste keys only in the password fields on the authenticated private Preview. Keys are AES-GCM encrypted, bound to the HTTPS origin and browser cookie, and excluded from workspace backups. They expire after 30 days, or may be removed. Do not reuse an exposed key. Set `AI_CONNECTOR_SESSION_SECRET` (at least 32 random characters) on the private deployment, or use the existing `SESSION_SECRET` with a separate derived encryption key. Without a suitable secret, saving is disabled. No global environment-provided generation key or automatic fallback is used by these endpoints.
+- The model menus are a supported catalog, not an entitlement list. Check saved models fetches only provider metadata; it is not a generation, quota or billing test. Text-model choice is stored as a preset; it is not yet wired into the text editor. Image generation applies the selected image model only after a separate one-image confirmation, with no automatic retry. Treat image calls as potentially billable. No served text/image is part of a secret backup.
+- Custom Connector is a future adapter slot. It does not accept arbitrary URLs or keys, and dispatches no traffic. Add only audited provider-specific adapters. Existing templates and Canva remain independent.

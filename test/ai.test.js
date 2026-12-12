@@ -1,26 +1,77 @@
-import { test, afterEach } from 'node:test';
+import { test, afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-const ai = await import('../api/ai/image.js');
-const realFetch = globalThis.fetch;
-afterEach(() => { globalThis.fetch = realFetch; delete process.env.OPENAI_API_KEY; delete process.env.GEMINI_API_KEY; });
-const post = (body) => ai.POST(new Request('https://app.example/api/ai/image', { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' }, duplex: 'half' }));
-
-test('AI generation is optional: without keys it reports unavailable', async () => {
-  assert.deepEqual(await ai.GET().json(), { ok: true, available: false, provider: null });
-  const res = await post({ prompt: 'vintage mountain badge illustration' });
-  assert.equal(res.status, 503);
-  assert.equal((await res.json()).error.code, 'ai_not_configured');
+import * as settings from '../api/ai/connectors.js';
+import * as ai from '../api/ai/image.js';
+const host='https://app.example';
+const realFetch=globalThis.fetch;
+const dummy='sk-fictional-openai-test-key';
+const other='AI-fake-google-key-not-real';
+const open={provider:'openai',key:dummy,image:'gpt-image-1',text:'gpt-5-mini'};
+const gem={provider:'gemini',key:other,image:'gemini-nano-banana-3',text:'gemini-4-hydrogen'};
+beforeEach(()=>{process.env.AI_CONNECTOR_SESSION_SECRET='unit-test-key-not-a-real-server-secret';globalThis.fetch=()=>assert.fail('Unexpected network request')});
+afterEach(()=>{delete process.env.AI_CONNECTOR_SESSION_SECRET;globalThis.fetch=realFetch});
+function req(path,body,cookie='',origin=host,hostName=host){
+  return new Request(hostName+path,{method:body?'POST':'GET',headers:{'content-type':'application/json',...(origin?{origin}:{}),...(cookie?{cookie}:{})},...(body?{body:JSON.stringify(body)}:{})});
+}
+const config='/api/ai/connectors';
+const image='/api/ai/image';
+async function save(provider,cookie=''){
+  const res=await settings.POST(req(config,{action:'save',...provider},cookie));
+  assert.equal(res.status,200);
+  return res.headers.get('set-cookie');
+}
+test('saved keys are encrypted and metadata never includes a secret',async()=>{
+  const c=await save(open);
+  assert.match(c,/Secure; HttpOnly; SameSite=Strict/);
+  assert.ok(!c.includes(dummy));
+  assert.equal((await settings.GET(req(config,null,c.split(';')[0])).json()).providers.openai.saved,true);
+  assert.equal((await settings.GET(req(config)).json()).providers.openai.saved,false);
+  assert.ok(!(await settings.GET(req(config,null,c)).text()).includes(dummy));
+  assert.equal((await settings.GET(req(config,null,c,host,'https://another.example')).json()).providers.openai.saved,false);
+  const raw=c.split(';')[0];
+  const eq=raw.indexOf('=')+1;
+  const changed=raw.slice(0,eq)+(raw[eq]==='A'?'B':'A')+raw.slice(eq+1);
+  assert.equal((await settings.GET(req(config,null,changed)).json()).providers.openai.saved,false);
 });
-
-test('with an OpenAI key the image comes back as a data URL and the key stays server-side', async () => {
-  process.env.OPENAI_API_KEY = 'sk-test';
-  globalThis.fetch = async (url, init) => {
-    assert.equal(String(url), 'https://api.openai.com/v1/images/generations');
-    assert.equal(init.headers.authorization, 'Bearer sk-test');
-    assert.equal(JSON.parse(init.body).background, 'transparent');
-    return new Response(JSON.stringify({ data: [{ b64_json: 'QUJD' }] }), { headers: { 'content-type': 'application/json' } });
+test('changes reject foreign or absent origins, unsafe model IDs and unknown providers',async()=>{
+  for(const origin of ['https://other.example',''])assert.equal((await settings.POST(req(config,{action:'save',...open},'',origin))).status,403);
+  for(const x of [{...open,image:'https://other.example'},{...open,provider:'custom',url:'https://other.example'}]){
+    assert.equal((await settings.POST(req(config,{action:'save',...x}))).status,400);
+  }
+  const gone=await settings.POST(req(config,{action:'remove',provider:'openai'}));
+  assert.match(gone.headers.get('set-cookie'),/Max-Age=0/);
+});
+test('no encryption key means credentials cannot be saved',async()=>{
+  const saved=process.env.SESSION_SECRET;delete process.env.SESSION_SECRET;delete process.env.AI_CONNECTOR_SESSION_SECRET;
+  try{const r=await settings.POST(req(config,{action:'save',...open}));assert.equal(r.status,503);assert.equal(r.headers.get('set-cookie'),null);}
+  finally{if(saved!==undefined)process.env.SESSION_SECRET=saved;}
+});
+test('an explicit model check fetches metadata from the chosen provider only',async()=>{
+  const c=(await save(gem)).split(';')[0];
+  globalThis.fetch=async(url,opt)=>{
+    assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3');assert.equal(opt.method,undefined);
+    assert.equal(opt.headers['x-goog-api-key'],other);assert.equal(opt.redirect,'error');
+    return new Response('{}');
   };
-  const body = await (await post({ prompt: 'vintage mountain badge illustration' })).json();
-  assert.equal(body.image, 'data:image/png;base64,QUJD');
-  assert.ok(!JSON.stringify(body).includes('sk-test'));
+  const res=await settings.POST(req(config,{action:'check',provider:'gemini',purpose:'image'},c));
+  assert.deepEqual(await res.json(),{ok:true,model:gem.image,verified:'metadata-only',generated:false});
+});
+test('explicit per-image confirmation selects a single provider with no fallback',async()=>{
+  const c=[(await save(open)).split(';')[0],(await save(gem)).split(';')[0]].join('; ');
+  const body={provider:'openai',model:open.image,prompt:'Fictional vintage mountain badge'};
+  assert.equal((await ai.POST(req(image,body,c))).status,409);
+  assert.equal((await ai.POST(req(image,{...body,confirmed:true}))).status,503);
+  assert.equal((await ai.POST(req(image,{...body,confirmed:true,model:'different'},c))).status,409);
+  let n=0;
+  globalThis.fetch=async(url,opt)=>{
+    n++;assert.equal(url,'https://api.openai.com/v1/images/generations');
+    assert.equal(opt.headers.authorization,'Bearer '+dummy);
+    assert.equal(JSON.parse(opt.body).n,1);
+    return new Response(JSON.stringify({data:[{b64_json:'QUJD'}]}));
+  };
+  const hit=await ai.POST(req(image,{...body,confirmed:true},c));
+  assert.equal((await hit.json()).image,'data:image/png;base64,QUJD');assert.equal(n,1);
+  globalThis.fetch=async()=>{n++;return new Response(JSON.stringify({error:dummy}),{status:429});};
+  const fail=await ai.POST(req(image,{...body,confirmed:true},c));
+  assert.equal(fail.status,502);assert.ok(!(await fail.text()).includes(dummy));assert.equal(n,2);
 });
