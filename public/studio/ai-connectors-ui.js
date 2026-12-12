@@ -29,7 +29,7 @@
         key.placeholder=data.saved?'Leave blank to keep the saved key':'Paste a provider API key';
         key.disabled=!result.vaultReady;
         const sels={};
-        for(const [purpose,labelText] of [['image','Images and mockups'],['text','Text and design briefs (preset only)']]){
+        for(const [purpose,labelText] of [['image','Images and mockups'],['text','Writing model']]){
           const l=add(panel,'label',labelText);l.className='field';
           const sel=sels[purpose]=add(l,'select');
           for(const m of result.catalog[provider][purpose]) {const o=add(sel,'option',m.label);o.value=m.id;}

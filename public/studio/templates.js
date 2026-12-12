@@ -581,7 +581,21 @@
   // ---------- registry ----------
   const SOCIAL_VARIANTS = ['Editorial split', 'Bold type', 'Photo card', 'Quote', 'Promo badge', 'Feature list'];
   const SOCIAL_PACKS={instagram:['post','story','portrait'],linkedin:['post','banner'],facebook:['post','story','banner']};
-  const social = (ctx) => SOCIAL_SIZES.filter(([key])=>!Object.hasOwn(SOCIAL_PACKS,ctx.c.socialPlatform)||SOCIAL_PACKS[ctx.c.socialPlatform].includes(key)).map(([k, lbl, W, H]) => ({ key: 'social-' + k, label: lbl, doc: socialLayout(ctx, W, H, lbl) }));
+  const social = (ctx) => {
+    const platform=ctx.c.socialPlatform;
+    const out=SOCIAL_SIZES.filter(([key])=>!Object.hasOwn(SOCIAL_PACKS,platform)||SOCIAL_PACKS[platform].includes(key)).map(([k,lbl,W,H])=>({key:'social-'+k,label:lbl,doc:socialLayout(ctx,W,H,lbl)}));
+    if(platform==='instagram'||platform==='linkedin'){
+      const entries=ctx.c.entries||[], portrait=platform==='instagram', mark=portrait?'Carousel':'Document',
+        W=1080,H=portrait?1350:1080;
+      for(let n=0;n<3;n++){
+        const extra=entries[n-1];
+        const c={...ctx.c, headline:n===0?ctx.c.headline:extra?.title||['','The details','Next steps'][n], description:n===0?ctx.c.description:extra?.detail||ctx.c.description};
+        const label=mark+' page '+(n+1);
+        out.push({key:'social-'+platform+'-page-'+(n+1),label,doc:socialLayout({...ctx,c,v:(Number(ctx.v)+n+1)%6},W,H,label)});
+      }
+    }
+    return out;
+  };
   const T = {
     social: { variants: SOCIAL_VARIANTS, build: social },
     canva: { variants: POSTER_VARIANTS, build: poster },

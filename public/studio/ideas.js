@@ -127,13 +127,38 @@
     bold:['Build what you wish existed.','Be clear enough to stand out.','Make the move you keep planning.','Do the work that carries your name well.','Make something worth pointing to.','Your next move does not need an audience.'],
     warm:['Good things grow when we make room for each other.','Bring a little kindness to the hard parts.','Make a home for the ideas you love.','The smallest gestures leave the longest light.','Create something someone can keep.','Start with the people you want to help.'],
   };
-  S.quoteOptions=(c,mood,batch=0)=>{
+  const SECTORS = {
+    general:{label:'General', lines:null},
+    it:{label:'IT and technology', lines:['Keep the code clean and the coffee close.','Make the build boring in the best way.','Fix the bug, then write the test.','Ship small. Learn fast.','There is always one more edge case.','Think clearly before you type.']},
+    engineering:{label:'Engineering', lines:['Good ideas need good tolerances.','Build it to work, not just to impress.','Draw. Measure. Make. Repeat.','A better question makes a better prototype.','Design for the day it goes wrong.','Strong ideas earn their load test.']},
+    healthcare:{label:'Healthcare teams', lines:['Care starts with listening.','Steady hands. Kind words.','Good care is always a team effort.','Small acts of care matter.','Skill in the work. Kindness in the room.','Listen first. Show up with care.']},
+    students:{label:'Students', lines:['Progress is a page at a time.','Ask the question you almost skipped.','Small notes build big ideas.','Curious today. Capable tomorrow.','Leave room for better questions.','Practice makes the next step easier.']},
+    workplace:{label:'Workplace teams', lines:['Work well. Leave room for life.','Good teams make the work clearer.','Make space for the next good idea.','Clear plans beat crowded calendars.','The best work is rarely done alone.','Leave the team stronger than you found it.']},
+    gym:{label:'Gym and fitness', lines:['One rep at a time.','Build strength, not excuses.','Rest is part of the work.','Show up for the next set.','Go steady. Get stronger.','Progress has its own pace.']},
+  };
+  S.QUOTE_SECTORS=Object.fromEntries(Object.entries(SECTORS).map(([k,v])=>[k,v.label]));
+  S.socialPrompt=(c,round=0)=>{
+    const looks=[
+      'Editable editorial type with a split grid and generous negative space',
+      'Create a high-definition 3D render of a simple premium object for the hero image; use soft studio shadows',
+      'Editable bold typographic hierarchy with a strong focal card and contrasting accents',
+      'A layered paper-cut composition with tactile surfaces and controlled depth',
+    ];
+    const themes=['Studio daylight','Architectural shadow','Warm material palette','Cool high-contrast lighting'];
+    const n=Math.max(0,Math.floor(Number(round)||0)), k=n%looks.length;
+    return 'Platform: '+(c.socialPlatform||'all formats')+'. Brand: '+c.brand+'. Subject: '+c.headline+
+      '. '+looks[k]+'. '+themes[Math.floor(n/looks.length)%themes.length]+'. Keep type, logo and editable shapes on separate layers. Keep the subject in the safe area. Export an editable vector master and a separate PNG preview. '+(c.customVisualInstruction||'');
+  };
+  S.quoteOptions=(c,mood,batch=0,lines=null)=>{
     const key=Object.hasOwn(MOODS,mood)?mood:'calm';
     const round=Math.max(0,Math.floor(Number(batch)||0));
     const offset=(round%2)*3;
-    return visualOptions({...c,category:'quote',ideaSeed:(+c.ideaSeed||0)+round*3},'',3).map((v,idx)=>{
-      const headline=MOODS[key][offset+idx];
-      const next={...v.config,headline,quoteMood:key};next.prompt=brief(next);
+    const sector=Object.hasOwn(SECTORS,c.quoteSector)?c.quoteSector:'general';
+    const pool=SECTORS[sector].lines, order=key==='bold'?[1,4,0,3,5,2]:key==='warm'?[3,2,5,0,4,1]:[0,1,2,3,4,5];
+    const category=['tshirt','social'].includes(c.category)?c.category:'quote';
+    return visualOptions({...c,category,ideaSeed:(+c.ideaSeed||0)+round*3},'',3).map((v,idx)=>{
+      const headline=lines?.[idx]||(pool?pool[order[offset+idx]]:MOODS[key][offset+idx]);
+      const next={...v.config,headline,quoteMood:key,quoteSector:sector,...(category==='tshirt'&&sector==='gym'&&idx===0?{variant:6}:{})};next.prompt=brief(next);
       return {...v,config:next};
     });
   };

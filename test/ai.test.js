@@ -82,3 +82,19 @@ test('the same preview host reopens a saved key over a later request without a p
     assert.equal((await r.json()).providers.gemini.saved,true);
   }
 });
+
+test('writing uses saved text model after one explicit confirmation and validates output',async()=>{
+ const c=(await save(gem)).split(';')[0], data={action:'quoteIdeas',provider:'gemini',model:gem.text,sector:'gym',mood:'bold'};
+ assert.equal((await ai.POST(req(config,data,c))).status,409);
+ let sent=0;
+ globalThis.fetch=async(url,opt)=>{
+   sent++; assert.match(url,/gemini-4-hydrogen:generateContent$/); const body=JSON.parse(opt.body);
+   assert.equal(body.generationConfig.responseMimeType,'application/json');
+   assert.match(body.contents[0].parts[0].text,/gym and fitness/);
+   return new Response(JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify({lines:['Show up for the set','Make every rep count','Train with steady focus']})}]}}]}));
+ };
+ const res=await ai.POST(req(config,{...data,confirmed:true},c));assert.equal(res.status,200);
+ assert.equal((await res.json()).lines.length,3);assert.equal(sent,1);
+ globalThis.fetch=async()=>new Response(JSON.stringify({candidates:[{content:{parts:[{text:'{"lines":["Repeat","Repeat","Repeat"]}'}]}}]}));
+ assert.equal((await ai.POST(req(config,{...data,confirmed:true},c))).status,502);
+});

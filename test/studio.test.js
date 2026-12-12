@@ -186,8 +186,8 @@ test('visual categories get distinct native variants without a provider',()=>{
 test('platform bundles differ by files and retain editable native text',()=>{
  const c={brand:'Demo studio',category:'social',headline:'A strong design',cta:'Learn more',description:'Preview the kit',audience:'Designers'};
  const paths=p=>Studio.designs({...c,socialPlatform:p}).map(x=>x.key);
- assert.deepEqual(paths('instagram'),['social-post','social-story','social-portrait']);
- assert.deepEqual(paths('linkedin'),['social-post','social-banner']);
+ assert.deepEqual(paths('instagram'),['social-post','social-story','social-portrait','social-instagram-page-1','social-instagram-page-2','social-instagram-page-3']);
+ assert.deepEqual(paths('linkedin'),['social-post','social-banner','social-linkedin-page-1','social-linkedin-page-2','social-linkedin-page-3']);
  assert.deepEqual(paths('facebook'),['social-post','social-story','social-banner']);
  assert.ok(Studio.designs({...c,socialPlatform:'instagram'}).every(x=>x.doc.layers.some(l=>l.type==='text')));
 });
@@ -210,4 +210,15 @@ test('website layouts change navigation and card geometry; order links are opt-i
  assert.equal(Studio.productDestination({siteOrderMode:'listing',siteListingUrl:'javascript:alert(1)'},'Kit').href,'contact.html');
  assert.equal(Studio.productDestination({siteOrderMode:'listing',siteListingUrl:'https://example.com/kit'},'Kit').href,'https://example.com/kit');
  assert.equal(Studio.productDestination({siteOrderMode:'whatsapp',siteWhatsApp:'abc123'},'Kit').href,'contact.html');
+});
+
+test('sector and mood affect actual text while native category is preserved',()=>{
+ const c={brand:'Fixture Club',headline:'Fixture',audience:'Readers',description:'Fixture details',cta:'Learn more',category:'tshirt',quoteSector:'gym'};
+ const gym=Studio.quoteOptions(c,'calm'),it=Studio.quoteOptions({...c,quoteSector:'it'},'calm');
+ assert.equal(gym[0].config.category,'tshirt');
+ assert.match(gym[0].config.headline,/rep/i);assert.match(it[0].config.headline,/code/i);
+ assert.ok(gym[0].config.variant===6);
+ assert.equal(Studio.quoteOptions({...c,category:'social',socialPlatform:'linkedin'},'bold')[0].config.socialPlatform,'linkedin');
+ assert.notEqual(Studio.socialPrompt({...c,socialPlatform:'instagram'},0),Studio.socialPrompt({...c,socialPlatform:'instagram'},1));
+ assert.match(Studio.socialPrompt({...c,socialPlatform:'instagram'},1),/3D render/);
 });
