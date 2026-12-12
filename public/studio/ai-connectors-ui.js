@@ -1,5 +1,5 @@
 (() => {
-  const endpoint='/api/ai/connectors';
+  const endpoint='/api/ai/image';
   const api=async body=>{
     const r=await fetch(endpoint,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),cache:'no-store'}:{cache:'no-store'});
     const out=await r.json();

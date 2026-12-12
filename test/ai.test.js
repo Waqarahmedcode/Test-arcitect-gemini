@@ -1,6 +1,5 @@
 import { test, afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import * as settings from '../api/ai/connectors.js';
 import * as ai from '../api/ai/image.js';
 const host='https://app.example';
 const realFetch=globalThis.fetch;
@@ -13,10 +12,10 @@ afterEach(()=>{delete process.env.AI_CONNECTOR_SESSION_SECRET;globalThis.fetch=r
 function req(path,body,cookie='',origin=host,hostName=host){
   return new Request(hostName+path,{method:body?'POST':'GET',headers:{'content-type':'application/json',...(origin?{origin}:{}),...(cookie?{cookie}:{})},...(body?{body:JSON.stringify(body)}:{})});
 }
-const config='/api/ai/connectors';
+const config='/api/ai/image';
 const image='/api/ai/image';
 async function save(provider,cookie=''){
-  const res=await settings.POST(req(config,{action:'save',...provider},cookie));
+  const res=await ai.POST(req(config,{action:'save',...provider},cookie));
   assert.equal(res.status,200);
   return res.headers.get('set-cookie');
 }
@@ -24,26 +23,26 @@ test('saved keys are encrypted and metadata never includes a secret',async()=>{
   const c=await save(open);
   assert.match(c,/Secure; HttpOnly; SameSite=Strict/);
   assert.ok(!c.includes(dummy));
-  assert.equal((await settings.GET(req(config,null,c.split(';')[0])).json()).providers.openai.saved,true);
-  assert.equal((await settings.GET(req(config)).json()).providers.openai.saved,false);
-  assert.ok(!(await settings.GET(req(config,null,c)).text()).includes(dummy));
-  assert.equal((await settings.GET(req(config,null,c,host,'https://another.example')).json()).providers.openai.saved,false);
+  assert.equal((await ai.GET(req(config,null,c.split(';')[0])).json()).providers.openai.saved,true);
+  assert.equal((await ai.GET(req(config)).json()).providers.openai.saved,false);
+  assert.ok(!(await ai.GET(req(config,null,c)).text()).includes(dummy));
+  assert.equal((await ai.GET(req(config,null,c,host,'https://another.example')).json()).providers.openai.saved,false);
   const raw=c.split(';')[0];
   const eq=raw.indexOf('=')+1;
   const changed=raw.slice(0,eq)+(raw[eq]==='A'?'B':'A')+raw.slice(eq+1);
-  assert.equal((await settings.GET(req(config,null,changed)).json()).providers.openai.saved,false);
+  assert.equal((await ai.GET(req(config,null,changed)).json()).providers.openai.saved,false);
 });
 test('changes reject foreign or absent origins, unsafe model IDs and unknown providers',async()=>{
-  for(const origin of ['https://other.example',''])assert.equal((await settings.POST(req(config,{action:'save',...open},'',origin))).status,403);
+  for(const origin of ['https://other.example',''])assert.equal((await ai.POST(req(config,{action:'save',...open},'',origin))).status,403);
   for(const x of [{...open,image:'https://other.example'},{...open,provider:'custom',url:'https://other.example'}]){
-    assert.equal((await settings.POST(req(config,{action:'save',...x}))).status,400);
+    assert.equal((await ai.POST(req(config,{action:'save',...x}))).status,400);
   }
-  const gone=await settings.POST(req(config,{action:'remove',provider:'openai'}));
+  const gone=await ai.POST(req(config,{action:'remove',provider:'openai'}));
   assert.match(gone.headers.get('set-cookie'),/Max-Age=0/);
 });
 test('no encryption key means credentials cannot be saved',async()=>{
   const saved=process.env.SESSION_SECRET;delete process.env.SESSION_SECRET;delete process.env.AI_CONNECTOR_SESSION_SECRET;
-  try{const r=await settings.POST(req(config,{action:'save',...open}));assert.equal(r.status,503);assert.equal(r.headers.get('set-cookie'),null);}
+  try{const r=await ai.POST(req(config,{action:'save',...open}));assert.equal(r.status,503);assert.equal(r.headers.get('set-cookie'),null);}
   finally{if(saved!==undefined)process.env.SESSION_SECRET=saved;}
 });
 test('an explicit model check fetches metadata from the chosen provider only',async()=>{
@@ -53,7 +52,7 @@ test('an explicit model check fetches metadata from the chosen provider only',as
     assert.equal(opt.headers['x-goog-api-key'],other);assert.equal(opt.redirect,'error');
     return new Response('{}');
   };
-  const res=await settings.POST(req(config,{action:'check',provider:'gemini',purpose:'image'},c));
+  const res=await ai.POST(req(config,{action:'check',provider:'gemini',purpose:'image'},c));
   assert.deepEqual(await res.json(),{ok:true,model:gem.image,verified:'metadata-only',generated:false});
 });
 test('explicit per-image confirmation selects a single provider with no fallback',async()=>{

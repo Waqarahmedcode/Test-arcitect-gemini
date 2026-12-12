@@ -1,14 +1,13 @@
 import { HttpError, errorResponse, json } from '../../lib/canva.js';
-import { assertBrowserOrigin, assertProvider, assertModel, input, load, status } from '../../lib/ai-connectors.js';
+import { assertBrowserOrigin, assertProvider, assertModel, input, load } from '../../lib/ai-connectors.js';
 
-export function GET(request) {
-  const providers = status(request);
-  return json({ ok:true,available:Object.values(providers).some(p=>p.saved),providers });
-}
+import { settingsGet, settingsPost } from '../../lib/ai-settings.js';
+export function GET(request) { return settingsGet(request); }
 export async function POST(request) {
   try {
     assertBrowserOrigin(request);
     const data=await input(request, 20000);
+    if (Object.hasOwn(data,'action')) return await settingsPost(request,data);
     const provider=assertProvider(data.provider);
     const saved=load(request,provider);
     if (!saved) throw new HttpError(503,'ai_not_configured','Save a provider key in Settings → Creative APIs.');
