@@ -262,3 +262,31 @@ test('website families vary hero structure and share a supplied logo across all 
  const noLogo=Studio.sitePages({...c,siteLogo:{src:'javascript:alert(1)'}})[0].html;
  assert.ok(!noLogo.includes('javascript:alert(1)'));
 });
+
+test('custom FAQs are escaped and empty rows stay unlisted in all website families',()=>{
+ const c={category:'business',brand:'Fixture',headline:'Shop',siteFaqs:[{q:'What is new?',a:'The <new> kit.'},{q:'Incomplete question'}]};
+ for(let v=0;v<3;v++){const one=Studio.sitePages({...c,variant:v})[0].html;assert.match(one,/What is new\?/);assert.match(one,/The &lt;new&gt; kit/);assert.doesNotMatch(one,/Incomplete question/);}
+ assert.doesNotMatch(Studio.sitePages({...c,siteFaqs:[]})[0].html,/<section id="faq"/);
+});
+test('commerce is business-only, values stay numeric, and executable cart computes the subtotal',()=>{
+ const c={category:'business',brand:'Fixture',headline:'Shop',siteCommerce:'yes',siteCurrency:'PKR',siteWhatsApp:'+92 300 0000000',products:[{name:'Sample kit',price:'1250.50',description:'Exact user description'},{name:'No price',price:''}]};
+ assert.deepEqual(Studio.checkoutProducts(c),[{id:0,name:'Sample kit',price:125050}]);
+ const pages=Studio.sitePages(c);
+ assert.deepEqual(pages.map(x=>x.file),['index.html','about.html','contact.html','cart.html','checkout.html']);
+ assert.equal(Studio.sitePages({...c,category:'portfolio'}).length,3);
+ assert.match(pages[0].html,/Add to cart/);assert.match(pages[0].html,/Exact user description/);
+ assert.match(pages[4].html,/No online payment is collected/);
+ const dom=()=>({dataset:{},children:[],append(...n){this.children.push(...n)},replaceChildren(){this.children=[]}});
+ function run(html,fragment){
+  const script=html.match(/<script id="sd-cart">([\s\S]*?)<\/script>/)[1], total=dom(), cart=dom(), order=dom(), link=dom(), next=dom(), nodes={cartTotal:total,cartRows:cart}, handlers={};
+  const document={body:{dataset:{cartFragment:fragment}},getElementById:id=>nodes[id],createElement:dom,querySelector:q=>q==='[data-cart-order]'?order:q==='[data-cart-next]'?next:null,querySelectorAll:q=>q==='[data-cart-link]'?[link]:[],addEventListener:(k,f)=>{handlers[k]=f;}};
+  const window={};window.parent=window;
+  vm.runInNewContext(script,{document,location:{hash:''},window,history:{replaceState(){}},parent:window});
+  return {total,link,order,next,click:key=>handlers.click({target:{closest:()=>({dataset:{cartAdd:String(key)}})}})};
+ }
+ const home=run(pages[0].html,'');home.click(0);home.click(0);assert.equal(home.link.href,'cart.html#cart-0.2');
+ const cart=run(pages[3].html,'#cart-0.2');assert.equal(cart.total.textContent,'PKR 2501');assert.equal(cart.next.href,'checkout.html#cart-0.2');
+ const final=run(pages[4].html,'#cart-0.2,1.4');assert.equal(final.total.textContent,'PKR 2501');assert.match(final.order.href,/^https:\/\/wa.me\/923000000000\?/);
+ const malicious=Studio.sitePages({...c,products:[{name:'</script><p>fixture',price:'15'}]})[0].html;
+ assert.doesNotMatch(malicious,/<\/script><p>fixture/);
+});

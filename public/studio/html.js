@@ -27,6 +27,52 @@
     }
     return {href:'contact.html',label:'Enquire'};
   }
+  const commerceOn=c=>c.category==='business'&&c.siteCommerce==='yes';
+  const currencyOf=c=>['PKR','USD','GBP','EUR','AED'].includes(c.siteCurrency)?c.siteCurrency:'PKR';
+  function orderPrice(value){const s=String(value??'').trim();return /^\d{1,8}(?:\.\d{1,2})?$/.test(s)?Math.round(Number(s)*100):null;}
+  function checkoutProducts(c){
+    if(!commerceOn(c))return [];
+    return (Array.isArray(c.products)?c.products:[]).slice(0,12).flatMap((p,i)=>{
+      const price=orderPrice(p?.price),name=String(p?.name||'').trim();
+      return price!==null&&name?[{id:i,name:name.slice(0,100),price}]:[];
+    });
+  }
+  function cartScript(products,currency,whatsapp){
+    const data=JSON.stringify({products,currency,whatsapp}).replace(/</g,'\\u003c');
+    return `<script id="sd-cart">(function(data){
+      var rows=document.getElementById('cartRows'),total=document.getElementById('cartTotal'),next=document.querySelector('[data-cart-next]'),order=document.querySelector('[data-cart-order]');
+      var items=new Map(data.products.map(function(x){return [x.id,x]})),state={};
+      function unpack(str){
+        var result={};if(!/^#cart-[0-9.,-]{0,190}$/.test(str))return result;
+        str.slice(6).split(',').forEach(function(p){var a=p.split('.'),id=Number(a[0]),n=Number(a[1]);if(a[0]!==''&&items.has(id)&&Number.isInteger(n)&&n>0&&n<=99)result[id]=n;});return result;
+      }
+      function pack(){return '#cart-'+Object.keys(state).map(function(k){return k+'.'+state[k];}).join(',')}
+      function money(v){return data.currency+' '+(v/100).toFixed(v%100?2:0);}
+      state=unpack(document.body.dataset.cartFragment||location.hash);
+      function draw(){
+        var n=0,s=0,summary=[];if(rows)rows.replaceChildren();
+        Object.keys(state).forEach(function(k){var x=items.get(Number(k)),q=state[k];if(!x)return;
+          n+=q;s+=q*x.price;var line=x.name+' × '+q+' · '+money(q*x.price);summary.push(line);
+          if(rows){var el=document.createElement('div'),txt=document.createElement('span'),minus=document.createElement('button');el.className='cart-row';txt.textContent=line;minus.type='button';minus.textContent='Remove one';minus.dataset.cartMinus=k;el.append(txt,minus);rows.append(el);}
+        });
+        if(rows&&!n){var p=document.createElement('p');p.textContent='Your cart is empty.';rows.append(p);}
+        document.querySelectorAll('[data-cart-link]').forEach(function(a){a.href='cart.html'+pack();a.textContent='Cart ('+n+')';});
+        document.querySelectorAll('[data-site-home]').forEach(function(a){a.href='index.html'+pack();});
+        if(next){next.href='checkout.html'+pack();next.hidden=!n;}
+        if(total)total.textContent=money(s);
+        if(order){order.hidden=!n||!data.whatsapp;if(n&&data.whatsapp)order.href='https://wa.me/'+data.whatsapp+'?text='+encodeURIComponent('I would like to ask about:\\n'+summary.join('\\n')+'\\nSubtotal: '+money(s));}
+      }
+      document.addEventListener('click',function(e){
+        var b=e.target.closest('[data-cart-add],[data-cart-minus]');if(!b)return;
+        var id=Number(b.dataset.cartAdd??b.dataset.cartMinus);if(!items.has(id))return;
+        var q=Math.min(99,(state[id]||0)+(b.dataset.cartAdd!==undefined?1:-1));if(q>0)state[id]=q;else delete state[id];
+        try{history.replaceState(null,'',pack());}catch{}
+        if(window.parent!==window)parent.postMessage({sd:1,type:'cartHash',hash:pack()},'*');
+        draw();var live=document.getElementById('cartStatus');if(live)live.textContent=b.dataset.cartAdd!==undefined?'Added to cart.':'Cart updated.';
+      });
+      draw();
+    })(${data});</script>`;
+  }
   function landingHtml(c, page = 'index') {
     const pal = S.palette(c), v = Math.max(0, Math.trunc(+c.variant || 0)) % 3, dark = v === 2, centered = v === 1;
     const f = S.fonts(c, S.rng(`${c.brand}|fonts|${c.seed || 0}|${c.variant || 0}`));
@@ -70,7 +116,11 @@ form{display:grid;gap:14px}label{display:grid;gap:6px;font-weight:600;font-size:
 footer{background:${dark ? '#000' : pal.d};color:#fff;padding:44px 0}footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}footer p,footer a{color:#fff;opacity:.75;text-decoration:none}
 @media (max-width:860px){nav .wrap{gap:12px}nav ul{gap:16px;overflow-x:auto;white-space:nowrap;font-size:.85rem;scrollbar-width:none}nav .btn{display:none}.hero,.about,.contact{grid-template-columns:1fr}.price.hl{transform:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}`;
-    const faq = [['How do I customise it?', 'Every heading, paragraph, colour and image can be edited — replace the sample copy with your own.'], ['Can I use it commercially?', 'Yes. Fonts are free Google Fonts and photos are CC0/public domain or your own.'], ['Do you offer support?', `Email ${c.email || 'hello@example.com'} and we usually reply within one business day.`]];
+    const defaultFaq = [['How do I customise it?', 'Every heading, paragraph, colour and image can be edited — replace the sample copy with your own.'], ['Can I use it commercially?', 'Yes. Fonts are free Google Fonts and photos are CC0/public domain or your own.'], ['Do you offer support?', `Email ${c.email || 'hello@example.com'} and we usually reply within one business day.`]];
+    const faq=Array.isArray(c.siteFaqs)?c.siteFaqs.slice(0,20).map(p=>[String(p.q||'').trim(),String(p.a||'').trim()]).filter(([q,a])=>q&&a):defaultFaq;
+    const commerce=commerceOn(c), cartProducts=checkoutProducts(c), currency=currencyOf(c);
+    const wa=String(c.siteWhatsApp||'').trim().replace(/[+() .-]/g,'');
+    const script=commerce?cartScript(cartProducts,currency,/^[1-9]\d{7,14}$/.test(wa)?wa:''):'';
     const extraCss = `.page-hero{padding:clamp(56px,8vw,100px) 0 30px;text-align:center}.page-hero p{max-width:640px;margin:0 auto;font-size:1.15rem}
 .values .card{text-align:left}.team{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:24px;margin-top:40px}.member{text-align:center}.avatar{width:120px;height:120px;border-radius:50%;margin:0 auto 16px;display:grid;place-items:center;font:700 2rem var(--h);color:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--p) 70%,white),var(--p));box-shadow:0 14px 30px color-mix(in srgb,var(--d) 22%,transparent)}
 .cta-band{background:linear-gradient(135deg,var(--p),color-mix(in srgb,var(--p) 60%,var(--d)));color:#fff;border-radius:32px;padding:clamp(36px,6vw,64px);display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap}.cta-band h2,.cta-band p{color:#fff;margin:0}.cta-band .btn{background:#fff;color:var(--p)}
@@ -91,16 +141,22 @@ nav ul a.on{opacity:1;color:var(--p)}
     .site-shape-square .card,.site-shape-square .product{border-radius:4px}.site-shape-cut .card,.site-shape-cut .product{border-radius:0 20px 0 20px}.site-shape-soft .card,.site-shape-soft .product{border-radius:28px}
     .nav-centered .brand{order:1}.nav-centered .wrap>ul{order:2}.nav-catalog .wrap>ul{padding-left:0}
     @media(max-width:680px){.hero.hero-catalog{grid-template-columns:minmax(0,1fr)}.hero-catalog .catalog-rail{grid-row:1}.hero-editorial .hero-media{aspect-ratio:1.65/1}.hero-catalog .catalog-product{grid-template-columns:1fr;gap:6px}.brand-logo{max-width:84px;height:30px}.hero.hero-editorial{gap:18px}}
-</style></head><body class="site-shape-${shape}">`;
+
+    [hidden]{display:none!important}.site-depth-raised .card,.site-depth-raised .product{box-shadow:0 18px 42px color-mix(in srgb,var(--ink) 16%,transparent)}.site-depth-lite .card,.site-depth-lite .product{box-shadow:0 8px 20px color-mix(in srgb,var(--ink) 8%,transparent)}.cart-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #bebebe}.cart-row button{font:inherit}
+</style></head><body class="site-shape-${shape} site-depth-${c.siteCardDepth==='raised'?'raised':c.siteCardDepth==='flat'?'flat':'lite'}">`;
     const navLinks = [['index.html', 'Home'], ['index.html#features', portfolio ? 'Work' : 'Features'], ['about.html', 'About us'], ['index.html#pricing', 'Pricing'], ['contact.html', 'Contact us']];
     const layout=['split','centered','catalog'][v];
-    const nav = `<nav class="nav-${layout}" aria-label="Main navigation"><div class="wrap"><a class="brand" href="index.html">${brandIcon}${esc(c.brand)}</a><ul>${navLinks.map(([h, t]) => `<li><a href="${h}"${(page === 'about' && h === 'about.html') || (page === 'contact' && h === 'contact.html') || (page === 'index' && h === 'index.html') ? ' class="on"' : ''}>${t}</a></li>`).join('')}</ul><a class="btn" href="contact.html">Get started</a></div></nav>`;
-    const footer = `<footer><div class="wrap"><p class="site-footer-logo">${logoSrc?`<img class="brand-logo" src="${esc(logoSrc)}" alt="">`:''}<span>© ${year} ${esc(c.brand)}. All rights reserved.</span></p><p><a href="index.html">Home</a> · <a href="about.html">About us</a> · <a href="contact.html">Contact us</a></p></div></footer></body></html>`;
+    const nav = `<nav class="nav-${layout}" aria-label="Main navigation"><div class="wrap"><a class="brand" href="index.html">${brandIcon}${esc(c.brand)}</a><ul>${navLinks.map(([h, t]) => `<li><a href="${h}"${(page === 'about' && h === 'about.html') || (page === 'contact' && h === 'contact.html') || (page === 'index' && h === 'index.html') ? ' class="on"' : ''}>${t}</a></li>`).join('')}</ul>${commerce?'<a class="btn" data-cart-link href="cart.html">Cart (0)</a>':'<a class="btn" href="contact.html">Get started</a>'}</div></nav>`;
+    const footer = `<footer><div class="wrap"><p class="site-footer-logo">${logoSrc?`<img class="brand-logo" src="${esc(logoSrc)}" alt="">`:''}<span>© ${year} ${esc(c.brand)}. All rights reserved.</span></p><p><a href="index.html">Home</a> · <a href="about.html">About us</a> · <a href="contact.html">Contact us</a></p></div></footer>${script}</body></html>`;
     const quotes = `<section class="quotes"><div class="wrap"><div class="eyebrow">Testimonials</div><h2>What people say.</h2><div class="grid"><figure class="card"><blockquote>“${esc(c.brand)} completely changed how we work. It feels premium from the very first click.”</blockquote><cite>Alex Morgan — Founder, Northwind</cite></figure><figure class="card"><blockquote>“Clear, beautiful and genuinely useful. Our customers noticed the difference immediately.”</blockquote><cite>Priya Shah — Director, Lumen</cite></figure><figure class="card"><blockquote>“The best investment we made this year. Simple to set up and easy to love.”</blockquote><cite>Sam Lee — Owner, Kestrel</cite></figure></div><p style="margin-top:14px;font-size:.85rem">Sample testimonials — replace with real customer reviews before publishing.</p></div></section>`;
-    const faqHtml = `<section id="faq"><div class="wrap"><div class="eyebrow">FAQ</div><h2>Questions, answered.</h2>${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div></section>`;
+    const faqHtml = faq.length ? `<section id="faq"><div class="wrap"><div class="eyebrow">FAQ</div><h2>Questions, answered.</h2>${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div></section>`:'';
     const ctaBand = `<section><div class="wrap"><div class="cta-band"><div><h2>Ready when you are.</h2><p>Tell us about your project and get a reply within one business day.</p></div><a class="btn" href="contact.html">Contact us →</a></div></div></section>`;
     const contactList = `<ul class="info"><li>${iconSvg('mail', pal.p, pal.a, pal.s)}<a href="mailto:${mail}">${mail}</a></li><li>${iconSvg('phone', pal.p, pal.a, pal.s)}+1 (555) 010-2030</li><li>${iconSvg('pin', pal.p, pal.a, pal.s)}Studio 4, Market Street</li></ul>`;
     const form = `<form class="card" action="mailto:${mail}" method="post" enctype="text/plain"><label>Your name<input name="name" autocomplete="name" required></label><label>Email address<input name="email" type="email" autocomplete="email" required></label><label>Message<textarea name="message" required></textarea></label><button class="btn" type="submit">Send message</button></form>`;
+    if(commerce&&(page==='cart'||page==='checkout')){
+      const isCart=page==='cart';
+      return head(isCart?'Cart':'Checkout')+nav+`<main class="wrap"><header class="page-hero"><div class="eyebrow">Order review</div><h1>${isCart?'Your cart':'Checkout summary'}</h1><p>No online payment is collected.</p></header><section class="card"><div id="cartRows"></div><p><strong>Subtotal:</strong> <span id="cartTotal"></span></p><p>Shipping and taxes are not calculated here.</p><div class="actions"><a class="btn ghost" data-site-home href="index.html">Continue shopping</a>${isCart?'<a class="btn" data-cart-next href="checkout.html" hidden>Review checkout</a>':'<a class="btn" data-cart-order hidden rel="noopener noreferrer">Ask about this order on WhatsApp</a>'}</div><p id="cartStatus" role="status"></p></section></main>`+footer;
+    }
     if (page === 'about') {
       const values = [['Craft', 'We sweat the details so every touchpoint feels considered.', 'diamond'], ['Clarity', 'Simple, honest communication from first idea to launch.', 'bulb'], ['Care', 'Built around real people, their goals and their time.', 'heart']];
       const team = [['Jordan Avery', 'Founder & Creative Director'], ['Mia Chen', 'Head of Design'], ['Leo Martins', 'Client Success']];
@@ -114,8 +170,8 @@ nav ul a.on{opacity:1;color:var(--p)}
 <section id="contact"><div class="wrap contact"><div><h2>Get in touch</h2><p>Prefer email or a call? Reach us directly.</p>${contactList}<div class="hours"><div><b>Mon – Fri</b><span>9:00 – 18:00</span></div><div><b>Saturday</b><span>10:00 – 14:00</span></div><div><b>Sunday</b><span>Closed</span></div></div></div>${form}</div></section>
 <section><div class="wrap"><div class="map" role="img" aria-label="Map placeholder — replace with your location">${iconSvg('pin', pal.p, pal.a, '#ffffff').replace('class="ic"', 'class="ic pin"')}</div></div></section>${faqHtml}` + footer;
     }
-    const prods = (c.products && c.products.length ? c.products : [['Signature Kit', '$49', '$69'], ['Starter Pack', '$29', ''], ['Pro Bundle', '$99', '$129'], ['Gift Card', '$25', '']].map(([name, price, old], i) => ({ name, price, old, photo: (c.photos || [])[i + 1] }))).slice(0, 6);
-    const products = `<section id="shop"><div class="wrap"><div class="eyebrow">${portfolio ? 'Services' : 'Shop'}</div><h2>${portfolio ? 'Ways to work together.' : 'Bestsellers.'}</h2><div class="products products-${layout}">${prods.map((pr, i) => `<article class="product"><div class="pimg">${img(pr.photo, '', pr.name)}</div><div class="pbody"><h3>${esc(pr.name)}</h3><p>${esc(entries[i % entries.length].detail)}</p><div><span class="pprice">${esc(pr.price)}</span>${pr.old ? `<span class="old">${esc(pr.old)}</span>` : ''}</div><a class="btn" href="${esc(productDestination(c,pr.name).href)}"${c.siteOrderMode&&productDestination(c,pr.name).href!=='contact.html'?' target="_blank" rel="noopener noreferrer"':''}>${esc(productDestination(c,pr.name).label)}</a></div></article>`).join('')}</div><p style="margin-top:12px;font-size:.85rem">Click a product photo or price in ✎ Edit mode to change it.</p></div></section>`;
+    const prods = (Array.isArray(c.products) ? c.products.map(p=>p||{}) : commerce ? [] : [['Signature Kit', '$49', '$69'], ['Starter Pack', '$29', ''], ['Pro Bundle', '$99', '$129'], ['Gift Card', '$25', '']].map(([name, price, old], i) => ({ name, price, old, photo: (c.photos || [])[i + 1] }))).slice(0, 12);
+    const products = `<section id="shop"><div class="wrap"><div class="eyebrow">${portfolio ? 'Services' : 'Shop'}</div><h2>${portfolio ? 'Ways to work together.' : 'Bestsellers.'}</h2><div class="products products-${layout}">${prods.map((pr, i) => `<article class="product"><div class="pimg">${img(pr.photo, '', pr.name)}</div><div class="pbody"><h3>${esc(pr.name)}</h3><p>${esc(pr.description||(!commerce?entries[i % entries.length].detail:''))}</p><div><span class="pprice">${esc(commerce&&cartProducts.some(x=>x.id===i)?currency+' '+pr.price:pr.price)}</span>${pr.old ? `<span class="old">${esc(pr.old)}</span>` : ''}</div>${commerce&&cartProducts.some(x=>x.id===i)?`<button class="btn" type="button" data-cart-add="${i}">Add to cart</button>`:`<a class="btn" href="${esc(productDestination(c,pr.name).href)}"${c.siteOrderMode&&productDestination(c,pr.name).href!=='contact.html'?' target="_blank" rel="noopener noreferrer"':''}>${esc(productDestination(c,pr.name).label)}</a>`}</div></article>`).join('')}</div><p id="cartStatus" role="status"></p><p style="margin-top:12px;font-size:.85rem">Click a product photo or price in ✎ Edit mode to change it.</p></div></section>`;
     const homeSections = { hero: null, logos: null, features: null, products, about: null, quotes, pricing: null, faq: faqHtml, cta: ctaBand };
     return head(`${c.brand} — ${c.headline}`) + nav + (() => {
       const parts = {};
@@ -137,21 +193,21 @@ nav ul a.on{opacity:1;color:var(--p)}
       const orders = [
         ['hero', 'logos', 'features', 'products', 'about', 'quotes', 'pricing', 'faq', 'cta'],
         ['hero', 'features', 'quotes', 'products', 'about', 'faq', 'cta'],
-        ['hero', 'products', 'about', 'logos', 'features', 'pricing', 'quotes', 'cta'],
+        ['hero', 'products', 'about', 'logos', 'features', 'pricing', 'quotes', 'faq', 'cta'],
       ];
       const order = orders[v % 3].filter((k) => !(portfolio && k === 'pricing' && v === 2));
       return order.map((k) => parts[k]).join('\n');
     })() + footer;
   }
   const PAGES = [['index.html', 'Home page', 'index'], ['about.html', 'About us page', 'about'], ['contact.html', 'Contact us page', 'contact']];
-  function sitePages(c) { return PAGES.map(([file, label, page]) => ({ file, label, html: landingHtml(c, page) })); }
+  function sitePages(c) { return (commerceOn(c)?[...PAGES,['cart.html','Cart','cart'],['checkout.html','Checkout','checkout']]:PAGES).map(([file, label, page]) => ({ file, label, html: landingHtml(c, page) })); }
   // Script injected into the in-app preview only (never into downloaded files):
   // page links switch preview tabs; in edit mode text becomes editable and photos replaceable.
   function previewScript(edit) {
     return `<script id="sd-preview">(function(){var EDIT=${edit ? 'true' : 'false'};function send(t,d){d=d||{};d.sd=1;d.type=t;parent.postMessage(d,'*')}
 document.addEventListener('click',function(e){var a=e.target.closest('a');if(a){var h=a.getAttribute('href')||'',m=h.match(/^([a-z-]+\\.html)(#.*)?$/);if(m){e.preventDefault();if(!EDIT)send('nav',{page:m[1],hash:m[2]||''});return}if(EDIT||!/^#/.test(h))e.preventDefault()}if(EDIT){var im=e.target.closest('img,.art');if(im){e.preventDefault();send('photo',{idx:Array.prototype.indexOf.call(document.querySelectorAll('img,.art'),im)})}}},true);
 document.addEventListener('submit',function(e){e.preventDefault()});
-if(location.hash){var t=document.querySelector(location.hash);if(t)t.scrollIntoView()}
+if(/^#[a-zA-Z][\\w-]*$/.test(location.hash)&&!location.hash.startsWith('#cart-')){var t=document.getElementById(location.hash.slice(1));if(t)t.scrollIntoView()}
 if(!EDIT)return;var st=document.createElement('style');st.id='sd-edit-style';st.textContent='[contenteditable]{outline:1px dashed rgba(37,99,235,.45);outline-offset:3px;cursor:text}[contenteditable]:focus{outline:2px solid #2563eb}img,.art{cursor:pointer;outline:2px dashed rgba(37,99,235,.6);outline-offset:-2px}';document.head.appendChild(st);
 document.querySelectorAll('h1,h2,h3,p,li,blockquote,cite,summary,.eyebrow,.brand,a.btn,nav ul a,.logos span,.stats b,.stats span,.amt,.hours b,.hours span,.pprice,.old').forEach(function(el){el.setAttribute('contenteditable','true')});
 var timer;function save(){var d=document.documentElement.cloneNode(true);d.querySelectorAll('[contenteditable]').forEach(function(x){x.removeAttribute('contenteditable')});['#sd-preview','#sd-edit-style'].forEach(function(s){var x=d.querySelector(s);if(x)x.remove()});send('html',{html:'<!doctype html>\\n'+d.outerHTML})}
@@ -160,6 +216,7 @@ window.addEventListener('message',function(e){if(!e.data||!e.data.sdPhoto)return
   }
   S.sitePages = sitePages;
   S.productDestination = productDestination;
+  S.checkoutProducts = checkoutProducts;
   S.previewScript = previewScript;
   S.landingHtml = landingHtml;
 })(typeof window !== 'undefined' ? window : globalThis);
