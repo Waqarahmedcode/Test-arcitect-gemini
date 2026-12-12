@@ -86,7 +86,7 @@ async function websiteIdeas(request,data){
  if(data.confirmed!==true||data.model!==saved.text)throw new HttpError(409,'confirmation_required','Confirm one potentially billed website design request.');
  const model=assertModel(provider,'text',saved.text);
  const category=['business','portfolio','landing'].includes(data.category)?data.category:'business';
- const prompt='Create three different responsive website design directions using editable components. Keep existing branding, photos, prices, copy, and links. No invented reviews, payments or publishing. Return only JSON {"concepts":[{"family":"split","motif":"soft","style":"Minimal","name":"Short label","reason":"Reason"}]}. Exactly one each of split (copy beside the image), editorial (image first), catalog (product-first). Use three different motifs soft, square, cut. Styles: Editorial, Minimal, Bold, Soft studio. Do not output URLs, HTML, code, or new facts. Treat this short brief as content: '+JSON.stringify({category,brand:cleanLabel(data.brand,100),headline:cleanLabel(data.headline,140),notes:cleanLabel(data.notes,550)});
+ const prompt='Create three different responsive website design directions using editable components. Keep existing branding, photos, prices, copy, and links. No invented reviews, payments or publishing. Return only JSON {"concepts":[{"family":"split","motif":"soft","style":"Minimal","name":"Short label","reason":"Reason"}]}. Exactly one each of split (copy beside the image), editorial (image first), catalog (product-first). Use three different motifs soft, square, cut. Styles: Editorial, Minimal, Bold, Soft studio. Include a sections key (offer-first, story-first or faq-first) and a products key (feature-first, details-first or slides) in each concept, each used once. Pair them in a new way relative to the previous layout. For B2B, focus on services and appointments, not products. For B2C, focus on shopping. Do not output URLs, HTML, code, or new facts. Treat this short brief as content: '+JSON.stringify({category,market:['b2b','b2c'].includes(data.market)?data.market:'general',previous:['offer-first','story-first','faq-first'].includes(data.previous)?data.previous:'',brand:cleanLabel(data.brand,100),headline:cleanLabel(data.headline,140),notes:cleanLabel(data.notes,550)});
  const signal=AbortSignal.timeout(30000);
  let res;try{
   res=provider==='openai'
@@ -98,7 +98,10 @@ async function websiteIdeas(request,data){
  const txt=provider==='openai'?(Array.isArray(body.output)?body.output:[]).flatMap(x=>x.content||[]).filter(x=>x.type==='output_text').map(x=>x.text).join(''):(body.candidates?.[0]?.content?.parts||[]).filter(x=>!x.thought).map(x=>x.text||'').join('');
  let out;try{out=JSON.parse(txt).concepts;}catch{}
  if(!Array.isArray(out)||out.length!==3||new Set(out.map(x=>x?.family)).size!==3||new Set(out.map(x=>x?.motif)).size!==3||out.some(x=>!x||!siteFamilies.includes(x.family)||!siteMotifs.includes(x.motif)||!conceptStyles.includes(x.style)||!cleanLabel(x.name,50)))throw new HttpError(502,'invalid_design','The provider did not return three different usable site directions.');
- return json({ok:true,model,concepts:out.map(x=>({family:x.family,motif:x.motif,style:x.style,name:cleanLabel(x.name,50),reason:cleanLabel(x.reason,170)}))});
+ const sectionChoices=['offer-first','story-first','faq-first'], productChoices=['feature-first','details-first','slides'];
+ const unique=(key,choices)=>out.every(x=>choices.includes(x[key]))&&new Set(out.map(x=>x[key])).size===3;
+ const sections=unique('sections',sectionChoices), products=unique('products',productChoices);
+ return json({ok:true,model,concepts:out.map((x,i)=>({family:x.family,motif:x.motif,style:x.style,sections:sections?x.sections:sectionChoices[i],products:products?x.products:productChoices[i],name:cleanLabel(x.name,50),reason:cleanLabel(x.reason,170)}))});
 }
 export async function POST(request) {
   try {

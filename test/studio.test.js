@@ -203,7 +203,7 @@ test('website layouts change navigation and card geometry; order links are opt-i
  const pages=[0,1,2].map(variant=>Studio.sitePages({...c,variant})[0].html);
  for(const [i,cls] of ['split','centered','catalog'].entries()){
   assert.ok(pages[i].includes('class="nav-'+cls+'"'));
-  assert.ok(pages[i].includes('products-'+cls+'"'));
+  assert.ok(pages[i].includes('products-'+cls+' '));
   assert.ok(pages[i].includes('123 PKR'));
   assert.ok(pages[i].includes('https://wa.me/923000000000?text='));
  }
@@ -289,4 +289,21 @@ test('commerce is business-only, values stay numeric, and executable cart comput
  const final=run(pages[4].html,'#cart-0.2,1.4');assert.equal(final.total.textContent,'PKR 2501');assert.match(final.order.href,/^https:\/\/wa.me\/923000000000\?/);
  const malicious=Studio.sitePages({...c,products:[{name:'</script><p>fixture',price:'15'}]})[0].html;
  assert.doesNotMatch(malicious,/<\/script><p>fixture/);
+});
+
+test('business market mode separates meetings and commerce, with optional visuals',()=>{
+ const p={...base,category:'business',siteCommerce:'yes',siteBooking:'https://example.com/calendar',siteHeroMode:'none',siteAboutMode:'none',products:[{name:'Special beans',price:'1250.50'}]};
+ const a=S.sitePages({...p,siteMarket:'b2b'});
+ assert.equal(a.length,3);
+ assert.match(a[0].html,/href="https:\/\/example.com\/calendar">Book a meeting/);
+ assert.match(a[0].html,/Professional services/);
+ assert.doesNotMatch(a[0].html,/<div class="hero-media">|Special beans|data-cart-add/);
+ assert.doesNotMatch(a[1].html,/<div class="media">/);
+ assert.doesNotMatch(S.sitePages({...p,siteBooking:'javascript:alert(1)',siteMarket:'b2b'})[0].html,/javascript:alert/);
+ const b=S.sitePages({...p,siteMarket:'b2c',siteProductStyle:'slides',siteOrderStyle:'offer-first'});
+ assert.equal(b.length,5);
+ assert.match(b[0].html,/site-display-slides.*Special beans.*1250\.50/);
+ assert.doesNotMatch(b[0].html,/<div class="pimg">/);
+ assert.ok(b[0].html.indexOf('id="shop"')<b[0].html.indexOf('id="features"'));
+ assert.equal(S.sitePages({...p,category:'portfolio',siteMarket:'b2c'}).length,3);
 });
