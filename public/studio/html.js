@@ -13,6 +13,20 @@
     const d = { w: 100, h: 100, bg: null, layers: S.iconLayers(name, 0, 0, 100, { main, accent, cut }) };
     return S.svg(d).replace('<svg ', '<svg aria-hidden="true" class="ic" ');
   };
+  function productDestination(c, item) {
+    const mode=c.siteOrderMode;
+    if(mode==='whatsapp'){
+      const digits=String(c.siteWhatsApp||'').trim().replace(/[+() .-]/g,'');
+      if(/^[1-9]\d{7,14}$/.test(digits)) return { href:'https://wa.me/'+digits+'?text='+encodeURIComponent('Hello, I am interested in '+String(item||c.brand||'your product')+'.'), label:'Ask on WhatsApp' };
+    }
+    if(mode==='listing'){
+      try {
+        const u=new URL(String(c.siteListingUrl||'').trim());
+        if(u.protocol==='https:'&&!u.username&&!u.password&&u.hostname.includes('.')) return {href:u.href,label:'View listing'};
+      }catch{}
+    }
+    return {href:'contact.html',label:'Enquire'};
+  }
   function landingHtml(c, page = 'index') {
     const pal = S.palette(c), v = Math.max(0, Math.trunc(+c.variant || 0)) % 3, dark = v === 2, centered = v === 1;
     const f = S.fonts(c, S.rng(`${c.brand}|fonts|${c.seed || 0}|${c.variant || 0}`));
@@ -63,9 +77,14 @@ nav ul a.on{opacity:1;color:var(--p)}
 .products{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:22px;margin-top:36px}.product{background:var(--card);border-radius:24px;overflow:hidden;border:1px solid color-mix(in srgb,var(--ink) 7%,transparent);display:flex;flex-direction:column}.product .pimg{aspect-ratio:4/3;overflow:hidden}.product .pimg img,.product .pimg .art{width:100%;height:100%;min-height:0;object-fit:cover}.product .pbody{padding:18px 20px 22px;display:grid;gap:6px}.product .pprice{font:700 1.4rem var(--h);color:var(--p)}.product .old{text-decoration:line-through;color:var(--muted);font-size:.95rem;margin-left:8px}
 @media (max-width:860px){${v === 1 ? '.grid,.products{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;padding-bottom:8px}.grid>*,.products>*{flex:0 0 78%;scroll-snap-align:start}' : v === 2 ? '.grid,.products{grid-template-columns:1fr 1fr;gap:12px}.card{padding:18px}.product .pbody{padding:12px}h1{font-size:2.1rem}' : '.grid,.products{grid-template-columns:1fr}'}}`;
     const head = (title) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(c.description)}">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${esc(S.GOOGLE_FONTS_URL)}"><style>${css}${extraCss}</style></head><body>`;
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${esc(S.GOOGLE_FONTS_URL)}"><style>${css}${extraCss}
+    .nav-centered>.wrap{display:grid;grid-template-columns:1fr auto 1fr}.nav-centered .brand{justify-self:start}.nav-centered .btn{justify-self:end}.nav-centered ul{justify-content:center}.nav-catalog>.wrap{display:grid;grid-template-columns:1fr auto;gap:6px 20px}.nav-catalog ul{grid-column:1/-1;grid-row:2;border-top:1px solid var(--line);padding:10px 0;justify-content:flex-start}.nav-catalog .btn{grid-column:2;grid-row:1}
+    .products-centered .product .pimg{aspect-ratio:1/1}.products-centered .product .pbody{text-align:center}.products-catalog .product{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,1fr);align-items:center}.products-catalog .product .pimg{aspect-ratio:1/1}
+    @media(max-width:680px){.nav-centered>.wrap,.nav-catalog>.wrap{grid-template-columns:minmax(0,1fr) auto}.nav-centered ul,.nav-catalog ul{display:flex;grid-column:1/-1;grid-row:2;justify-content:flex-start;max-width:100%;gap:12px;overflow:auto}.nav-centered .btn,.nav-catalog .btn{grid-column:2;grid-row:1}.products-catalog .product{grid-template-columns:1fr}.products-catalog .pbody{min-width:0}}
+</style></head><body>`;
     const navLinks = [['index.html', 'Home'], ['index.html#features', portfolio ? 'Work' : 'Features'], ['about.html', 'About us'], ['index.html#pricing', 'Pricing'], ['contact.html', 'Contact us']];
-    const nav = `<nav><div class="wrap"><a class="brand" href="index.html">${iconSvg(S.iconFor(`${c.brand} ${c.headline}`, c.brand), '#ffffff', pal.a, pal.p)}${esc(c.brand)}</a><ul>${navLinks.map(([h, t]) => `<li><a href="${h}"${(page === 'about' && h === 'about.html') || (page === 'contact' && h === 'contact.html') || (page === 'index' && h === 'index.html') ? ' class="on"' : ''}>${t}</a></li>`).join('')}</ul><a class="btn" href="contact.html">Get started</a></div></nav>`;
+    const layout=['split','centered','catalog'][v];
+    const nav = `<nav class="nav-${layout}" aria-label="Main navigation"><div class="wrap"><a class="brand" href="index.html">${iconSvg(S.iconFor(`${c.brand} ${c.headline}`, c.brand), '#ffffff', pal.a, pal.p)}${esc(c.brand)}</a><ul>${navLinks.map(([h, t]) => `<li><a href="${h}"${(page === 'about' && h === 'about.html') || (page === 'contact' && h === 'contact.html') || (page === 'index' && h === 'index.html') ? ' class="on"' : ''}>${t}</a></li>`).join('')}</ul><a class="btn" href="contact.html">Get started</a></div></nav>`;
     const footer = `<footer><div class="wrap"><p>© ${year} ${esc(c.brand)}. All rights reserved.</p><p><a href="index.html">Home</a> · <a href="about.html">About us</a> · <a href="contact.html">Contact us</a></p></div></footer></body></html>`;
     const quotes = `<section class="quotes"><div class="wrap"><div class="eyebrow">Testimonials</div><h2>What people say.</h2><div class="grid"><figure class="card"><blockquote>“${esc(c.brand)} completely changed how we work. It feels premium from the very first click.”</blockquote><cite>Alex Morgan — Founder, Northwind</cite></figure><figure class="card"><blockquote>“Clear, beautiful and genuinely useful. Our customers noticed the difference immediately.”</blockquote><cite>Priya Shah — Director, Lumen</cite></figure><figure class="card"><blockquote>“The best investment we made this year. Simple to set up and easy to love.”</blockquote><cite>Sam Lee — Owner, Kestrel</cite></figure></div><p style="margin-top:14px;font-size:.85rem">Sample testimonials — replace with real customer reviews before publishing.</p></div></section>`;
     const faqHtml = `<section id="faq"><div class="wrap"><div class="eyebrow">FAQ</div><h2>Questions, answered.</h2>${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div></section>`;
@@ -86,7 +105,7 @@ nav ul a.on{opacity:1;color:var(--p)}
 <section><div class="wrap"><div class="map" role="img" aria-label="Map placeholder — replace with your location">${iconSvg('pin', pal.p, pal.a, '#ffffff').replace('class="ic"', 'class="ic pin"')}</div></div></section>${faqHtml}` + footer;
     }
     const prods = (c.products && c.products.length ? c.products : [['Signature Kit', '$49', '$69'], ['Starter Pack', '$29', ''], ['Pro Bundle', '$99', '$129'], ['Gift Card', '$25', '']].map(([name, price, old], i) => ({ name, price, old, photo: (c.photos || [])[i + 1] }))).slice(0, 6);
-    const products = `<section id="shop"><div class="wrap"><div class="eyebrow">${portfolio ? 'Services' : 'Shop'}</div><h2>${portfolio ? 'Ways to work together.' : 'Bestsellers.'}</h2><div class="products">${prods.map((pr, i) => `<article class="product"><div class="pimg">${img(pr.photo, '', pr.name)}</div><div class="pbody"><h3>${esc(pr.name)}</h3><p>${esc(entries[i % entries.length].detail)}</p><div><span class="pprice">${esc(pr.price)}</span>${pr.old ? `<span class="old">${esc(pr.old)}</span>` : ''}</div><a class="btn" href="contact.html">${portfolio ? 'Enquire' : 'Buy now'}</a></div></article>`).join('')}</div><p style="margin-top:12px;font-size:.85rem">Click a product photo or price in ✎ Edit mode to change it.</p></div></section>`;
+    const products = `<section id="shop"><div class="wrap"><div class="eyebrow">${portfolio ? 'Services' : 'Shop'}</div><h2>${portfolio ? 'Ways to work together.' : 'Bestsellers.'}</h2><div class="products products-${layout}">${prods.map((pr, i) => `<article class="product"><div class="pimg">${img(pr.photo, '', pr.name)}</div><div class="pbody"><h3>${esc(pr.name)}</h3><p>${esc(entries[i % entries.length].detail)}</p><div><span class="pprice">${esc(pr.price)}</span>${pr.old ? `<span class="old">${esc(pr.old)}</span>` : ''}</div><a class="btn" href="${esc(productDestination(c,pr.name).href)}"${c.siteOrderMode&&productDestination(c,pr.name).href!=='contact.html'?' target="_blank" rel="noopener noreferrer"':''}>${esc(productDestination(c,pr.name).label)}</a></div></article>`).join('')}</div><p style="margin-top:12px;font-size:.85rem">Click a product photo or price in ✎ Edit mode to change it.</p></div></section>`;
     const homeSections = { hero: null, logos: null, features: null, products, about: null, quotes, pricing: null, faq: faqHtml, cta: ctaBand };
     return head(`${c.brand} — ${c.headline}`) + nav + (() => {
       const parts = {};
@@ -123,6 +142,7 @@ document.addEventListener('input',function(){clearTimeout(timer);timer=setTimeou
 window.addEventListener('message',function(e){if(!e.data||!e.data.sdPhoto)return;var el=document.querySelectorAll('img,.art')[e.data.idx];if(!el)return;if(el.tagName!=='IMG'){var i=document.createElement('img');el.replaceWith(i);el=i}el.src=e.data.src;el.style.width='100%';el.style.height='100%';el.style.objectFit='cover';save()});})();<\/script>`;
   }
   S.sitePages = sitePages;
+  S.productDestination = productDestination;
   S.previewScript = previewScript;
   S.landingHtml = landingHtml;
 })(typeof window !== 'undefined' ? window : globalThis);

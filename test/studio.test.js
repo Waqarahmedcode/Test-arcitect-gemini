@@ -182,3 +182,32 @@ test('visual categories get distinct native variants without a provider',()=>{
     assert.equal(new Set(list.map(v=>v.config.variant)).size,list.length, category);
   }
 });
+
+test('platform bundles differ by files and retain editable native text',()=>{
+ const c={brand:'Demo studio',category:'social',headline:'A strong design',cta:'Learn more',description:'Preview the kit',audience:'Designers'};
+ const paths=p=>Studio.designs({...c,socialPlatform:p}).map(x=>x.key);
+ assert.deepEqual(paths('instagram'),['social-post','social-story','social-portrait']);
+ assert.deepEqual(paths('linkedin'),['social-post','social-banner']);
+ assert.deepEqual(paths('facebook'),['social-post','social-story','social-banner']);
+ assert.ok(Studio.designs({...c,socialPlatform:'instagram'}).every(x=>x.doc.layers.some(l=>l.type==='text')));
+});
+test('quote mood yields three different lines and next batch is distinct',()=>{
+ const c={brand:'Demo studio',category:'quote'};
+ const a=Studio.quoteOptions(c,'bold',0),b=Studio.quoteOptions(c,'bold',1);
+ assert.equal(new Set([...a,...b].map(x=>x.config.headline)).size,6);
+ assert.notEqual(a[0].config.headline,Studio.quoteOptions(c,'calm',0)[0].config.headline);
+ assert.ok(Studio.designs(a[0].config).length);
+});
+test('website layouts change navigation and card geometry; order links are opt-in',()=>{
+ const c={brand:'Demo studio',category:'business',headline:'Custom shop',entries:[{title:'Product',detail:'Description'}],products:[{name:'Test kit',price:'123 PKR'}],siteOrderMode:'whatsapp',siteWhatsApp:'+92 300 0000000'};
+ const pages=[0,1,2].map(variant=>Studio.sitePages({...c,variant})[0].html);
+ for(const [i,cls] of ['split','centered','catalog'].entries()){
+  assert.ok(pages[i].includes('class="nav-'+cls+'"'));
+  assert.ok(pages[i].includes('products-'+cls+'"'));
+  assert.ok(pages[i].includes('123 PKR'));
+  assert.ok(pages[i].includes('https://wa.me/923000000000?text='));
+ }
+ assert.equal(Studio.productDestination({siteOrderMode:'listing',siteListingUrl:'javascript:alert(1)'},'Kit').href,'contact.html');
+ assert.equal(Studio.productDestination({siteOrderMode:'listing',siteListingUrl:'https://example.com/kit'},'Kit').href,'https://example.com/kit');
+ assert.equal(Studio.productDestination({siteOrderMode:'whatsapp',siteWhatsApp:'abc123'},'Kit').href,'contact.html');
+});

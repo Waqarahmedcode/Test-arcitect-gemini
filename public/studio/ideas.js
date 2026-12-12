@@ -122,5 +122,20 @@
   }
   S.newIdea = newIdea;
   S.visualOptions = visualOptions;
+  const MOODS = {
+    calm:['Make room for a quieter kind of progress.','Slow steps still carry you forward.','Build a little peace into the plan.','A clear morning starts with one small choice.','Leave a little room for the good things.','Pause long enough to notice what works.'],
+    bold:['Build what you wish existed.','Be clear enough to stand out.','Make the move you keep planning.','Do the work that carries your name well.','Make something worth pointing to.','Your next move does not need an audience.'],
+    warm:['Good things grow when we make room for each other.','Bring a little kindness to the hard parts.','Make a home for the ideas you love.','The smallest gestures leave the longest light.','Create something someone can keep.','Start with the people you want to help.'],
+  };
+  S.quoteOptions=(c,mood,batch=0)=>{
+    const key=Object.hasOwn(MOODS,mood)?mood:'calm';
+    const round=Math.max(0,Math.floor(Number(batch)||0));
+    const offset=(round%2)*3;
+    return visualOptions({...c,category:'quote',ideaSeed:(+c.ideaSeed||0)+round*3},'',3).map((v,idx)=>{
+      const headline=MOODS[key][offset+idx];
+      const next={...v.config,headline,quoteMood:key};next.prompt=brief(next);
+      return {...v,config:next};
+    });
+  };
   S.newCopy = newCopy;
 })(typeof window !== 'undefined' ? window : globalThis);

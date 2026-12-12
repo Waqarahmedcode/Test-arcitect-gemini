@@ -580,7 +580,8 @@
 
   // ---------- registry ----------
   const SOCIAL_VARIANTS = ['Editorial split', 'Bold type', 'Photo card', 'Quote', 'Promo badge', 'Feature list'];
-  const social = (ctx) => SOCIAL_SIZES.map(([k, lbl, W, H]) => ({ key: 'social-' + k, label: lbl, doc: socialLayout(ctx, W, H, lbl) }));
+  const SOCIAL_PACKS={instagram:['post','story','portrait'],linkedin:['post','banner'],facebook:['post','story','banner']};
+  const social = (ctx) => SOCIAL_SIZES.filter(([key])=>!Object.hasOwn(SOCIAL_PACKS,ctx.c.socialPlatform)||SOCIAL_PACKS[ctx.c.socialPlatform].includes(key)).map(([k, lbl, W, H]) => ({ key: 'social-' + k, label: lbl, doc: socialLayout(ctx, W, H, lbl) }));
   const T = {
     social: { variants: SOCIAL_VARIANTS, build: social },
     canva: { variants: POSTER_VARIANTS, build: poster },

@@ -53,9 +53,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
         <label>Print colour <span class="row"><select id="printMode"><option value="original">Original colours</option><option value="tint">One colour</option></select><input type="color" id="printColor" value="#ffffff" aria-label="Print colour"></span></label>
         <label>Placement <select id="placement"><option value="center">Centre</option><option value="leftchest">Left chest</option><option value="full">Full print</option><option value="upper">Upper / yoke</option></select></label>
         <label>Size <input type="range" id="size" min="10" max="100" value="62"></label>
-        <label>Horizontal position <input type="range" id="px" min="-30" max="30" value="0"></label>
+        <details><summary>Advanced placement and fabric</summary><label>Horizontal position <input type="range" id="px" min="-30" max="30" value="0"></label>
         <label>Vertical position <input type="range" id="py" min="-30" max="30" value="0"></label>
-        <label>Fabric realism <input type="range" id="realism" min="0" max="100" value="70"></label>
+        <label>Fabric realism <input type="range" id="realism" min="0" max="100" value="70"></label></details>
       </div>
       <div class="group"><h2>Your own garment photo (optional)</h2>
         <label>Photo for this side <input type="file" id="photo" accept="image/png,image/jpeg,image/webp"></label>
