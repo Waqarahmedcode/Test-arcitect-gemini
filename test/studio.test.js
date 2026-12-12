@@ -277,14 +277,16 @@ test('commerce is business-only, values stay numeric, and executable cart comput
  assert.match(pages[0].html,/Add to cart/);assert.match(pages[0].html,/Exact user description/);
  assert.match(pages[4].html,/No online payment is collected/);
  const dom=()=>({dataset:{},children:[],append(...n){this.children.push(...n)},replaceChildren(){this.children=[]}});
- function run(html,fragment){
+ function run(html,fragment,search='',hash='') {
   const script=html.match(/<script id="sd-cart">([\s\S]*?)<\/script>/)[1], total=dom(), cart=dom(), order=dom(), link=dom(), next=dom(), nodes={cartTotal:total,cartRows:cart}, handlers={};
-  const document={body:{dataset:{cartFragment:fragment}},getElementById:id=>nodes[id],createElement:dom,querySelector:q=>q==='[data-cart-order]'?order:q==='[data-cart-next]'?next:null,querySelectorAll:q=>q==='[data-cart-link]'?[link]:[],addEventListener:(k,f)=>{handlers[k]=f;}};
+  let href='about.html#story';const normal={hasAttribute:()=>false,getAttribute:()=>href,setAttribute:(k,v)=>{href=v;}};
+  const document={body:{dataset:{cartFragment:fragment}},getElementById:id=>nodes[id],createElement:dom,querySelector:q=>q==='[data-cart-order]'?order:q==='[data-cart-next]'?next:null,querySelectorAll:q=>q==='[data-cart-link]'?[link]:q==='a[href]'?[normal]:[],addEventListener:(k,f)=>{handlers[k]=f;}};
   const window={};window.parent=window;
-  vm.runInNewContext(script,{document,location:{hash:''},window,history:{replaceState(){}},parent:window});
-  return {total,link,order,next,click:key=>handlers.click({target:{closest:()=>({dataset:{cartAdd:String(key)}})}})};
+  vm.runInNewContext(script,{document,URLSearchParams,location:{hash,search},window,history:{replaceState(){}},parent:window});
+  return {total,link,order,next,normal,click:key=>handlers.click({target:{closest:()=>({dataset:{cartAdd:String(key)}})}})};
  }
  const home=run(pages[0].html,'');home.click(0);home.click(0);assert.equal(home.link.href,'cart.html#cart-0.2');
+ const viaAbout=new URL(home.normal.getAttribute(),'https://example.com/index.html');assert.equal(viaAbout.hash,'#story');const about=run(pages[1].html,'',viaAbout.search,viaAbout.hash);assert.equal(about.link.href,'cart.html#cart-0.2');
  const cart=run(pages[3].html,'#cart-0.2');assert.equal(cart.total.textContent,'PKR 2501');assert.equal(cart.next.href,'checkout.html#cart-0.2');
  const final=run(pages[4].html,'#cart-0.2,1.4');assert.equal(final.total.textContent,'PKR 2501');assert.match(final.order.href,/^https:\/\/wa.me\/923000000000\?/);
  const malicious=Studio.sitePages({...c,products:[{name:'</script><p>fixture',price:'15'}]})[0].html;
@@ -306,4 +308,31 @@ test('business market mode separates meetings and commerce, with optional visual
  assert.doesNotMatch(b[0].html,/<div class="pimg">/);
  assert.ok(b[0].html.indexOf('id="shop"')<b[0].html.indexOf('id="features"'));
  assert.equal(S.sitePages({...p,category:'portfolio',siteMarket:'b2c'}).length,3);
+});
+
+test('full private preview uses edited page files, confines frames and keeps the cart while navigating',()=>{
+ const photos=[{src:'data:image/png;base64,WA=='}], c={...base,category:'business',siteMarket:'b2c',siteCommerce:'yes',photos};
+ const files=S.sitePages(c).map(p=>({name:p.file,content:p.html}));
+ files[1].content=files[1].content.replace('Our values','Edited business values');
+ const doc=S.fullSitePreview(files,'about.html','#cart-0.2');
+ const s=doc.match(/<script>([\s\S]+)<\/script>/)[1];
+ let listener;
+ const f={contentWindow:{}},size={addEventListener(){}};
+ vm.runInNewContext(s,{document:{getElementById:id=>id==='page'?f:size},window:{addEventListener:(key,fn)=>{listener=fn}}});
+ assert.match(doc,/sandbox="allow-scripts"/);
+ assert.match(f.srcdoc,/Edited business values/);
+ assert.match(f.srcdoc,/data-cart-fragment="#cart-0.2"/);
+ assert.match(f.srcdoc,/class="on" aria-current="page">About us/);
+ listener({source:{},data:{sd:1,type:'nav',page:'cart.html'}});
+ assert.match(f.srcdoc,/Edited business values/);
+ listener({source:f.contentWindow,data:{sd:1,type:'nav',page:'cart.html'}});
+ assert.match(f.srcdoc,/aria-current="page">Cart/);
+ listener({source:f.contentWindow,data:{sd:1,type:'cartHash',hash:'#cart-0.3'}});
+ listener({source:f.contentWindow,data:{sd:1,type:'nav',page:'index.html',hash:'#shop'}});
+ assert.match(f.srcdoc,/data-cart-fragment="#cart-0.3" data-preview-anchor="shop"/);
+ assert.doesNotMatch(f.srcdoc,/Edited business values/);
+});
+test('portfolio showcase has artwork, a relaxed hero frame and only provided social links',()=>{
+ const html=S.sitePages({...base,category:'portfolio',sitePortfolio:'showcase',siteHeroFrame:'abstract',siteGallery:[{src:'data:image/png;base64,WA==',label:'My artwork'}],siteInstagram:'https://www.instagram.com/example/',siteLinkedIn:'javascript:alert(1)',siteCommerce:'yes'})[0].html;
+ assert.match(html,/hero-frame-abstract/);assert.match(html,/Product showcase/);assert.match(html,/alt="My artwork"/);assert.match(html,/aria-label="Instagram"/);assert.doesNotMatch(html,/javascript:alert|id="shop"|data-cart-add|Signature Kit/);
 });

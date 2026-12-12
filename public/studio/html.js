@@ -48,7 +48,7 @@
       }
       function pack(){return '#cart-'+Object.keys(state).map(function(k){return k+'.'+state[k];}).join(',')}
       function money(v){return data.currency+' '+(v/100).toFixed(v%100?2:0);}
-      state=unpack(document.body.dataset.cartFragment||location.hash);
+      state=unpack(document.body.dataset.cartFragment||(location.hash.startsWith('#cart-')?location.hash:new URLSearchParams(location.search||'').get('cart')));
       function draw(){
         var n=0,s=0,summary=[];if(rows)rows.replaceChildren();
         Object.keys(state).forEach(function(k){var x=items.get(Number(k)),q=state[k];if(!x)return;
@@ -59,6 +59,13 @@
         document.querySelectorAll('[data-cart-link]').forEach(function(a){a.href='cart.html'+pack();a.textContent='Cart ('+n+')';});
         document.querySelectorAll('[data-site-home]').forEach(function(a){a.href='index.html'+pack();});
         if(next){next.href='checkout.html'+pack();next.hidden=!n;}
+        document.querySelectorAll('a[href]').forEach(function(a){
+          if(a.hasAttribute('data-cart-link')||a.hasAttribute('data-cart-next')||a.hasAttribute('data-site-home'))return;
+          var m=(a.getAttribute('href')||'').match(/^((?:index|about|contact|cart|checkout)\\.html)(?:\\?cart=[^#]*)?(#.*)?$/);
+          if(!m)return;
+          var hash=m[2]||'';if(hash.startsWith('#cart-'))hash='';
+          a.setAttribute('href',m[1]+'?cart='+encodeURIComponent(pack())+hash);
+        });
         if(total)total.textContent=money(s);
         if(order){order.hidden=!n||!data.whatsapp;if(n&&data.whatsapp)order.href='https://wa.me/'+data.whatsapp+'?text='+encodeURIComponent('I would like to ask about:\\n'+summary.join('\\n')+'\\nSubtotal: '+money(s));}
       }
@@ -82,6 +89,9 @@
     let booking='contact.html';try{const u=new URL(String(c.siteBooking||''));if(u.protocol==='https:'&&!u.username&&!u.password&&u.hostname.includes('.'))booking=u.href;}catch{}
     const productStyle=['grid','feature-first','details-first','slides'].includes(c.siteProductStyle)?c.siteProductStyle:'grid';
     const orderStyle=['offer-first','story-first','faq-first'].includes(c.siteOrderStyle)?c.siteOrderStyle:'';
+    const portfolioMode=portfolio&&['personal','freelance','gallery','showcase'].includes(c.sitePortfolio)?c.sitePortfolio:'';
+    const heroFrame=portfolio&&['soft','abstract','full'].includes(c.siteHeroFrame)?c.siteHeroFrame:'';
+    const socialLinks=[['Instagram','◎',c.siteInstagram],['LinkedIn','in',c.siteLinkedIn],['Behance','Bē',c.siteBehance]].flatMap(([label,icon,raw])=>{try{const u=new URL(String(raw||''));return u.protocol==='https:'&&!u.username&&!u.password&&u.hostname.includes('.')?[[label,icon,u.href]]:[];}catch{return [];}});
     const icons = entries.map((e) => S.iconFor(`${e.title} ${e.detail}`, e.title));
     const poster = c.heroStyle === 'editorial-poster';
     const price = String(c.heroPrice || '').trim();
@@ -149,12 +159,13 @@ nav ul a.on{opacity:1;color:var(--p)}
 
     .hero.no-hero-media{grid-template-columns:minmax(0,1fr)}.hero.no-hero-media .catalog-rail:empty{display:none}.about:not(:has(.media)){grid-template-columns:minmax(0,1fr)}
     .products.site-display-feature-first .product:first-child{grid-column:1/-1}.products.site-display-details-first .product .pbody{order:-1}.products.site-display-slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:22px;padding-bottom:10px}.site-display-slides .product{flex:0 0 min(78%,420px);scroll-snap-align:start}.product:not(:has(.pimg)){display:flex}
+    .hero-frame-soft .hero-media{border-radius:38px;clip-path:none}.hero-frame-abstract .hero-media{border-radius:58% 42% 35% 65% / 49% 40% 60% 51%;clip-path:none}.hero-frame-full .hero-media{border-radius:0;clip-path:none;aspect-ratio:auto}.hero-frame-full .hero-media img{display:block;width:100%;height:auto;object-fit:contain}.work-gallery .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}.work-gallery .card{padding:12px;overflow:hidden}.work-gallery img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px}.work-gallery figure{margin:0}.social-links{display:flex;gap:8px;align-items:center}.social-links a{display:grid;place-items:center;min-width:36px;min-height:36px;border:1px solid #fff7;border-radius:50%;font-weight:700}
     [hidden]{display:none!important}.site-depth-raised .card,.site-depth-raised .product{box-shadow:0 18px 42px color-mix(in srgb,var(--ink) 16%,transparent)}.site-depth-lite .card,.site-depth-lite .product{box-shadow:0 8px 20px color-mix(in srgb,var(--ink) 8%,transparent)}.cart-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #bebebe}.cart-row button{font:inherit}
-</style></head><body class="site-shape-${shape} site-depth-${c.siteCardDepth==='raised'?'raised':c.siteCardDepth==='flat'?'flat':'lite'}">`;
-    const navLinks = [['index.html', 'Home'], ['index.html#features', portfolio ? 'Work' : b2b?'Services':b2c?'Details':'Features'], ['about.html', 'About us'], ...(b2c?[['index.html#shop','Shop']]:b2b?[]:[['index.html#pricing','Pricing']]), ['contact.html', 'Contact us']];
+</style></head><body class="hero-frame-${heroFrame||'default'} site-shape-${shape} site-depth-${c.siteCardDepth==='raised'?'raised':c.siteCardDepth==='flat'?'flat':'lite'}">`;
+    const navLinks = [['index.html', 'Home'], ['index.html#features', portfolio ? (portfolioMode==='freelance'?'Services':'Work') : b2b?'Services':b2c?'Details':'Features'], ['about.html', 'About us'], ...(b2c?[['index.html#shop','Shop']]:b2b?[]:[['index.html#pricing','Pricing']]), ['contact.html', 'Contact us'],...(commerce?[['cart.html','Cart'],['checkout.html','Checkout']]:[])];
     const layout=['split','centered','catalog'][v];
-    const nav = `<nav class="nav-${layout}" aria-label="Main navigation"><div class="wrap"><a class="brand" href="index.html">${brandIcon}${esc(c.brand)}</a><ul>${navLinks.map(([h, t]) => `<li><a href="${h}"${(page === 'about' && h === 'about.html') || (page === 'contact' && h === 'contact.html') || (page === 'index' && h === 'index.html') ? ' class="on"' : ''}>${t}</a></li>`).join('')}</ul>${commerce?'<a class="btn" data-cart-link href="cart.html">Cart (0)</a>':b2b?`<a class="btn" href="${esc(booking)}">${booking==='contact.html'?'Request a meeting':'Book a meeting'}</a>`:`<a class="btn" href="${b2c?'index.html#shop':'contact.html'}">${b2c?'Shop':'Get started'}</a>`}</div></nav>`;
-    const footer = `<footer><div class="wrap"><p class="site-footer-logo">${logoSrc?`<img class="brand-logo" src="${esc(logoSrc)}" alt="">`:''}<span>© ${year} ${esc(c.brand)}. All rights reserved.</span></p><p><a href="index.html">Home</a> · <a href="about.html">About us</a> · <a href="contact.html">Contact us</a></p></div></footer>${script}</body></html>`;
+    const nav = `<nav class="nav-${layout}" aria-label="Main navigation"><div class="wrap"><a class="brand" href="index.html">${brandIcon}${esc(c.brand)}</a><ul>${navLinks.map(([h, t]) => `<li><a href="${h}"${(page === 'about' && h === 'about.html') || (page === 'contact' && h === 'contact.html') || (page === 'index' && h === 'index.html') || (page==='cart'&&h==='cart.html') || (page==='checkout'&&h==='checkout.html') ? ' class="on" aria-current="page"' : ''}>${t}</a></li>`).join('')}</ul>${commerce?'<a class="btn" data-cart-link href="cart.html">Cart (0)</a>':b2b?`<a class="btn" href="${esc(booking)}">${booking==='contact.html'?'Request a meeting':'Book a meeting'}</a>`:`<a class="btn" href="${b2c?'index.html#shop':'contact.html'}">${b2c?'Shop':'Get started'}</a>`}</div></nav>`;
+    const footer = `<footer><div class="wrap"><p class="site-footer-logo">${logoSrc?`<img class="brand-logo" src="${esc(logoSrc)}" alt="">`:''}<span>© ${year} ${esc(c.brand)}. All rights reserved.</span></p><p><a href="index.html">Home</a> · <a href="about.html">About us</a> · <a href="contact.html">Contact us</a></p>${socialLinks.length?`<div class="social-links" aria-label="Social profiles">${socialLinks.map(([label,icon,href])=>`<a href="${esc(href)}" aria-label="${label}" title="${label}" target="_blank" rel="noopener noreferrer">${icon}</a>`).join('')}</div>`:''}</div></footer>${script}</body></html>`;
     const quotes = `<section class="quotes"><div class="wrap"><div class="eyebrow">Testimonials</div><h2>What people say.</h2><div class="grid"><figure class="card"><blockquote>“${esc(c.brand)} completely changed how we work. It feels premium from the very first click.”</blockquote><cite>Alex Morgan — Founder, Northwind</cite></figure><figure class="card"><blockquote>“Clear, beautiful and genuinely useful. Our customers noticed the difference immediately.”</blockquote><cite>Priya Shah — Director, Lumen</cite></figure><figure class="card"><blockquote>“The best investment we made this year. Simple to set up and easy to love.”</blockquote><cite>Sam Lee — Owner, Kestrel</cite></figure></div><p style="margin-top:14px;font-size:.85rem">Sample testimonials — replace with real customer reviews before publishing.</p></div></section>`;
     const faqHtml = faq.length ? `<section id="faq"><div class="wrap"><div class="eyebrow">FAQ</div><h2>Questions, answered.</h2>${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div></section>`:'';
     const ctaBand = `<section><div class="wrap"><div class="cta-band"><div><h2>Ready when you are.</h2><p>${b2b?'Tell us what you would like to discuss.':'Get in touch to ask a question.'}</p></div><a class="btn" href="${b2b?esc(booking):'contact.html'}">${b2b?'Request a meeting':'Contact us'} →</a></div></div></section>`;
@@ -193,6 +204,10 @@ ${b2b||b2c?'':`<section><div class="wrap"><div class="eyebrow">Team</div><h2>The
           : `<header class="wrap hero${showHero?'':' no-hero-media'} hero-split" id="top"><div>${copy}</div>${heroMedia}</header>`;
       parts.logos = `<div class="logos"><div class="wrap"><span>Northwind</span><span>Lumen</span><span>Atlas &amp; Co</span><span>Veridian</span><span>Kestrel</span></div></div>`;
       parts.features = `<section id="features"><div class="wrap"><div class="eyebrow">${portfolio ? 'Selected work' : b2b?'Professional services':'Features'}</div><h2>${portfolio ? 'Projects with purpose.' : b2b?'How we can help.':'Everything you need, beautifully done.'}</h2><div class="grid">${entries.map((e, i) => `<article class="card"><div class="badge">${icon3d(icons[i], pal)}</div><h3>${esc(e.title)}</h3><p>${esc(e.detail)}</p></article>`).join('')}</div></div></section>`;
+      if(portfolioMode==='gallery'||portfolioMode==='showcase'){
+        const work=Array.isArray(c.siteGallery)?c.siteGallery.slice(0,12).filter(x=>x?.src):[];
+        parts.features=`<section id="features" class="work-gallery"><div class="wrap"><div class="eyebrow">Portfolio</div><h2>${portfolioMode==='gallery'?'Selected work':'Product showcase'}</h2><div class="grid">${work.map((p,i)=>`<figure class="card">${img(p,'',p.label||entries[i]?.title||'Work sample '+(i+1))}<figcaption>${esc(entries[i]?.title||'')}</figcaption></figure>`).join('')}</div></div></section>`;
+      }else if(portfolioMode==='freelance')parts.features=parts.features.replace('Selected work','Freelance services').replace('Projects with purpose.','Services I provide.');
       parts.about = `<section id="about"><div class="wrap about">${showAbout?`<div class="media">${img(photo2, '', 'About ' + c.brand)}</div>`:''}<div><div class="eyebrow">About us</div><h2>The story behind ${esc(c.brand)}.</h2><p>${esc(c.description)} Built for ${esc(c.audience || 'people who care about quality')}, every detail is designed to save time and look exceptional.</p><a class="btn ghost" href="about.html">Read our story →</a></div></div></section>`;
       parts.pricing = `<section id="pricing"><div class="wrap"><div class="eyebrow">Pricing</div><h2>Simple, honest pricing.</h2><div class="grid">${[['Starter', '$19', ['Core features', 'Email support']], ['Pro', '$49', ['Everything in Starter', 'Priority support', 'Advanced tools']], ['Studio', '$99', ['Everything in Pro', 'Team seats', 'Custom onboarding']]].map(([n, pr, li], i) => `<div class="card price${i === 1 ? ' hl' : ''}"><h3>${n}</h3><div class="amt">${pr}<small style="font-size:1rem">/mo</small></div><ul>${li.map((x2) => `<li>${x2}</li>`).join('')}</ul><a class="btn" href="contact.html">Choose ${n}</a></div>`).join('')}</div></div></section>`;
       Object.assign(parts, { products, quotes, faq: faqHtml, cta: ctaBand });
@@ -203,7 +218,7 @@ ${b2b||b2c?'':`<section><div class="wrap"><div class="eyebrow">Team</div><h2>The
         ['hero', 'products', 'about', 'logos', 'features', 'pricing', 'quotes', 'faq', 'cta'],
       ];
       const bias={ 'offer-first':['products','features','about','faq'], 'story-first':['about','features','products','faq'], 'faq-first':['features','faq','products','about'] };
-      const order = (orderStyle?['hero',...bias[orderStyle],'cta']:orders[v % 3]).filter(k=>!(portfolio&&k==='pricing'&&v===2)&&(!(b2b||b2c)||!['logos','quotes','pricing'].includes(k))&&(!b2b||k!=='products'));
+      const order = (orderStyle?['hero',...bias[orderStyle],'cta']:orders[v % 3]).filter(k=>!(portfolio&&k==='pricing'&&v===2)&&(!(b2b||b2c||portfolioMode)||!['logos','quotes','pricing'].includes(k))&&(!(b2b||portfolioMode)||k!=='products'));
       return order.map((k) => parts[k]).join('\n');
     })() + footer;
   }
@@ -213,8 +228,9 @@ ${b2b||b2c?'':`<section><div class="wrap"><div class="eyebrow">Team</div><h2>The
   // page links switch preview tabs; in edit mode text becomes editable and photos replaceable.
   function previewScript(edit) {
     return `<script id="sd-preview">(function(){var EDIT=${edit ? 'true' : 'false'};function send(t,d){d=d||{};d.sd=1;d.type=t;parent.postMessage(d,'*')}
-document.addEventListener('click',function(e){var a=e.target.closest('a');if(a){var h=a.getAttribute('href')||'',m=h.match(/^([a-z-]+\\.html)(#.*)?$/);if(m){e.preventDefault();if(!EDIT)send('nav',{page:m[1],hash:m[2]||''});return}if(EDIT||!/^#/.test(h))e.preventDefault()}if(EDIT){var im=e.target.closest('img,.art');if(im){e.preventDefault();send('photo',{idx:Array.prototype.indexOf.call(document.querySelectorAll('img,.art'),im)})}}},true);
+document.addEventListener('click',function(e){var a=e.target.closest('a');if(a){var h=a.getAttribute('href')||'',m=h.match(/^([a-z-]+\\.html)(?:\\?cart=[^#]*)?(#.*)?$/);if(m){e.preventDefault();if(!EDIT)send('nav',{page:m[1],hash:m[2]||''});return}if(EDIT||!/^#/.test(h))e.preventDefault()}if(EDIT){var im=e.target.closest('img,.art');if(im){e.preventDefault();send('photo',{idx:Array.prototype.indexOf.call(document.querySelectorAll('img,.art'),im)})}}},true);
 document.addEventListener('submit',function(e){e.preventDefault()});
+if(document.body.dataset.previewAnchor){var anchor=document.getElementById(document.body.dataset.previewAnchor);if(anchor)anchor.scrollIntoView();}
 if(/^#[a-zA-Z][\\w-]*$/.test(location.hash)&&!location.hash.startsWith('#cart-')){var t=document.getElementById(location.hash.slice(1));if(t)t.scrollIntoView()}
 if(!EDIT)return;var st=document.createElement('style');st.id='sd-edit-style';st.textContent='[contenteditable]{outline:1px dashed rgba(37,99,235,.45);outline-offset:3px;cursor:text}[contenteditable]:focus{outline:2px solid #2563eb}img,.art{cursor:pointer;outline:2px dashed rgba(37,99,235,.6);outline-offset:-2px}';document.head.appendChild(st);
 document.querySelectorAll('h1,h2,h3,p,li,blockquote,cite,summary,.eyebrow,.brand,a.btn,nav ul a,.logos span,.stats b,.stats span,.amt,.hours b,.hours span,.pprice,.old').forEach(function(el){el.setAttribute('contenteditable','true')});
@@ -222,6 +238,22 @@ var timer;function save(){var d=document.documentElement.cloneNode(true);d.query
 document.addEventListener('input',function(){clearTimeout(timer);timer=setTimeout(save,350)});
 window.addEventListener('message',function(e){if(!e.data||!e.data.sdPhoto)return;var el=document.querySelectorAll('img,.art')[e.data.idx];if(!el)return;if(el.tagName!=='IMG'){var i=document.createElement('img');el.replaceWith(i);el=i}el.src=e.data.src;el.style.width='100%';el.style.height='100%';el.style.objectFit='cover';save()});})();<\/script>`;
   }
+  function fullSitePreview(files,start,cart=''){
+    const pages=Object.fromEntries(files.filter(f=>/^[a-z-]+\.html$/.test(f.name)).map(f=>[f.name,f.content]));
+    const payload=JSON.stringify({pages,start,cart,script:previewScript(false)}).replace(/</g,'\\u003c');
+    return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Website preview</title><style>body{margin:0;background:#eef0f3;font:14px system-ui}header{padding:8px 14px;display:flex;gap:12px;align-items:center;min-height:36px}select{font:inherit}iframe{display:block;border:0;width:100%;max-width:100%;height:calc(100dvh - 52px);margin:auto;background:#fff}iframe.mobile{width:390px}</style><header><strong>Private site preview</strong><label>View <select id="size"><option value="">Desktop</option><option value="mobile">Mobile</option></select></label></header><iframe id="page" title="Website page" sandbox="allow-scripts"></iframe><script>(function(d){
+      var f=document.getElementById('page'),state=/^#cart-[0-9.,-]{0,190}$/.test(d.cart)?d.cart:'';
+      function show(name,hash){
+        if(!Object.hasOwn(d.pages,name))return;
+        var anchor=/^#[a-zA-Z][\\w-]*$/.test(hash)&&!hash.startsWith('#cart-')?hash.slice(1):'';
+        f.srcdoc=d.pages[name].replace(/<body(?=[\\s>])/i,'<body data-cart-fragment="'+state+'" data-preview-anchor="'+anchor+'"').replace(/<\\/body>/i,function(){return d.script+'</body>'});
+      }
+      window.addEventListener('message',function(e){var m=e.data;if(e.source!==f.contentWindow||!m||m.sd!==1||!['nav','cartHash'].includes(m.type))return;if(typeof m.hash==='string'&&/^#cart-[0-9.,-]{0,190}$/.test(m.hash))state=m.hash;if(m.type==='nav')show(m.page,typeof m.hash==='string'?m.hash:'');});
+      document.getElementById('size').addEventListener('change',function(e){f.className=e.target.value==='mobile'?'mobile':'';});
+      show(Object.hasOwn(d.pages,d.start)?d.start:'index.html','');
+    })(${payload});<\/script></html>`;
+  }
+  S.fullSitePreview=fullSitePreview;
   S.sitePages = sitePages;
   S.productDestination = productDestination;
   S.checkoutProducts = checkoutProducts;
