@@ -377,6 +377,37 @@
   }
 
   // Base (pre-override) doc for a spec
+  const AI_FORMS=['open-corner','off-center-mark','linear-signature','round-seal','top-notch','split-brackets'];
+  function applyDirection(spec, doc, pal) {
+    const form=spec.directionForm;
+    if(!AI_FORMS.includes(form))return;
+    const W=doc.w,H=doc.h,m=Math.min(W,H),x=m*.105,y=m*.11,sw=m*.015,a=pal.accent;
+    const opt=(k,name)=>({key:'dir-'+k,role:'accent',name});
+    const word=spec.type==='wordmark'&&doc.layers.find(l=>l.key==='name');
+    if(word){word.align=form==='off-center-mark'?'left':form==='linear-signature'?'right':'center';if(form==='top-notch')word.y+=H*.035;}
+    const line=(x1,y1,x2,y2,k)=>L.line(x1,y1,x2,y2,a,sw,{...opt(k,'Direction stroke'),cap:'round'});
+    let shapes=[];
+    if(form==='open-corner')shapes=[line(x,y,x+m*.21,y,'a'),line(x,y,x,y+m*.17,'b')];
+    if(form==='off-center-mark')shapes=[L.poly(x,H-y-m*.095,m*.125,m*.095,[[0,1],[.55,0],[1,.25],[.45,1]],a,opt('a','Cut-paper accent'))];
+    if(form==='linear-signature')shapes=[line(W-x-m*.36,H-y,W-x,H-y,'a')];
+    if(form==='round-seal')shapes=[L.ellipse(x*.55,y*.55,W-x*1.1,H-y*1.1,null,{stroke:a,sw,...opt('a','Open oval seal')})];
+    if(form==='top-notch')shapes=[L.poly(W*.5-m*.06,y,m*.12,m*.11,[[0,0],[1,0],[.5,1]],a,opt('a','Triangular notch'))];
+    if(form==='split-brackets')shapes=[line(x,y,x,H-y,'a'),line(W-x,H-y,W-x-m*.15,H-y,'b')];
+    doc.layers.push(...shapes);
+  }
+  function customDirections(input, plans) {
+    if(!Array.isArray(plans))return [];
+    const type=['wordmark','lettermark','monogram','combination'].includes(input.type)?input.type:'wordmark';
+    return plans.slice(0,3).filter(p=>p&&AI_FORMS.includes(p.form)&&Object.hasOwn(STYLES,p.style)&&['sans','serif','mono'].includes(p.typography)&&S.isHex(p.ink)&&S.isHex(p.accent)).map((p,i)=>{
+      const cons=constructionsFor({...input,type});
+      const construction=cons.length?cons[i%cons.length]:undefined;
+      const frame=construction?framesFor(construction)[(i+1)%framesFor(construction).length]:undefined;
+      return {name:input.name,letters:input.letters,industry:input.industry,keywords:input.keywords,type,style:p.style,typography:p.typography,
+        treatment:type==='wordmark'?['clean','accent','underline'][i]:undefined,construction,frame,
+        directionForm:p.form,directionName:String(p.name||'').slice(0,45),palette:i,colors:{letter:p.ink,accent:p.accent},overrides:{},extras:[]};
+    });
+  }
+
   function baseDoc(spec) {
     const pal = palette(spec), box = { x: 72, y: 72, w: 456, h: 456 };
     let doc;
@@ -391,6 +422,7 @@
       const tag = S.fit(L.text(String(spec.industry || '').toUpperCase(), 484, 330, 900, 44, { font: typeface(spec).font, weight: 600, size: 30, ls: 8, color: pal.symbol, key: 'tagline', role: 'name', name: 'Tagline' }), 10);
       doc = { w: 1500, h: 500, layers: [...mark, nl, ...(spec.industry ? [tag] : [])] };
     } else doc = { w: SIZE, h: SIZE, layers: buildLetterMark(spec, pal, box) };
+    applyDirection(spec,doc,pal);
     doc.bg = null;
     doc.name = `${spec.name || 'Logo'} — ${TYPES[spec.type] || 'Logo'}`;
     for (const l of doc.layers) if (!l.key) l.key = (l.role || 'layer') + '-' + doc.layers.indexOf(l);
@@ -500,7 +532,7 @@
   }
 
   // ---------- concepts & batches ----------
-  const sig = (s) => [s.type, s.construction, s.frame, s.style, s.typography, s.palette, s.treatment || '', s.symbol || ''].join('|');
+  const sig = (s) => [s.type, s.construction, s.frame, s.style, s.typography, s.palette, s.treatment || '', s.symbol || '', s.directionForm || ''].join('|');
   function candidates(input) {
     const g = guidance(input), base = { name: input.name, letters: input.letters, industry: input.industry, keywords: input.keywords, edges: input.edges || 'original', seed: input.seed || 0 };
     const type = input.type || 'lettermark', out = [];
@@ -602,5 +634,5 @@
   }
 
   S.logo = { SIZE, PALETTES, STYLES, STYLE_NAMES, FRAMES, REFERENCE_FRAMES, TYPES, CONSTRUCTIONS, INTEGRATED, WORDMARK, SYMBOLS, STROKE, BITMAP,
-    deriveLetters, letterCount, palette, guidance, constructionsFor, typesFor, framesFor, build, baseDoc, diff, change, absorb, variants, checks, concepts, batch, candidates, describe, sig, paletteJson, bboxOf };
+    deriveLetters, letterCount, palette, guidance, constructionsFor, typesFor, framesFor, build, baseDoc, diff, change, absorb, variants, checks, concepts, batch, candidates, customDirections, describe, sig, paletteJson, bboxOf };
 })(typeof window !== 'undefined' ? window : globalThis);

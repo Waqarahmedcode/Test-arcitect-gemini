@@ -3,7 +3,7 @@ import { assertBrowserOrigin, assertProvider, assertModel, input, load } from '.
 
 import { settingsGet, settingsPost } from '../../lib/ai-settings.js';
 export function GET(request) { return settingsGet(request); }
-const topics={general:'general audience',it:'software and IT teams',engineering:'engineers',healthcare:'healthcare workers',students:'students',workplace:'workplace teams',gym:'gym and fitness'};
+const topics={general:'general audience',it:'software and IT teams',engineering:'engineers',healthcare:'healthcare workers',students:'students',workplace:'workplace teams',gym:'gym and fitness',wellness:'health and wellbeing without medical claims',lifestyle:'everyday lifestyle'};
 async function quoteIdeas(request,data){
   const provider=assertProvider(data.provider),saved=load(request,provider);
   if(!saved)throw new HttpError(503,'ai_not_configured','Save a provider key first.');
@@ -53,10 +53,36 @@ async function socialIdeas(request,data){
   }
   return json({ok:true,model,concepts:v.map(x=>({layout:x.layout,style:x.style,surface:x.surface,bg:x.bg,ink:x.ink,accent:x.accent,name:cleanLabel(x.name,45),reason:cleanLabel(x.reason,150)}))});
 }
+const logoForms=['open-corner','off-center-mark','linear-signature','round-seal','top-notch','split-brackets'];
+const logoStyles=['Minimal','Bold','Editorial','Geometric','Vintage','Premium'];
+async function logoIdeas(request,data){
+ const provider=assertProvider(data.provider),saved=load(request,provider);
+ if(!saved)throw new HttpError(503,'ai_not_configured','Save a provider key first.');
+ if(data.confirmed!==true||data.model!==saved.text)throw new HttpError(409,'confirmation_required','Confirm one potentially billed logo request.');
+ const model=assertModel(provider,'text',saved.text);
+ const type=['wordmark','lettermark','monogram','combination'].includes(data.logoType)?data.logoType:'wordmark';
+ const recent=Array.isArray(data.recent)?data.recent.filter(x=>logoForms.includes(x)).slice(0,3):[];
+ const prompt='Return exactly three distinctly composed original logo directions for the provided brand type. No borrowed marks, invented wording, photos, SVG, URLs or code. Prioritize clear lettering at small sizes and a silhouette that works in one colour. Keep the brand name and initials exactly as provided. Return JSON only: {"concepts":[{"form":"open-corner","style":"Minimal","typography":"serif","ink":"#182020","accent":"#276362","name":"Short direction label"}]}. Distinct form and distinct style per result. Valid forms: '+logoForms.join(', ')+'. Styles: '+logoStyles.join(', ')+'. Typography: sans, serif, mono. Do not reuse forms: '+recent.join(', ')+'. Brief data: '+JSON.stringify({type,brand:cleanLabel(data.brand,100),letters:cleanLabel(data.letters,8),industry:cleanLabel(data.industry,90),notes:cleanLabel(data.notes,550)});
+ const signal=AbortSignal.timeout(30000);
+ let res;
+ try{
+  res=provider==='openai'
+    ?await fetch('https://api.openai.com/v1/responses',{method:'POST',redirect:'error',signal,headers:{authorization:'Bearer '+saved.key,'content-type':'application/json'},body:JSON.stringify({model,input:prompt,max_output_tokens:1400,store:false})})
+    :await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',redirect:'error',signal,headers:{'x-goog-api-key':saved.key,'content-type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:1400}})});
+ }catch{throw new HttpError(502,'provider_unreachable','Logo provider did not respond. No retry was attempted.');}
+ if(!res.ok)throw new HttpError(502,'ai_failed','Logo provider rejected the request. Nothing was retried.');
+ const body=await res.json().catch(()=>({}));
+ const txt=provider==='openai'?(Array.isArray(body.output)?body.output:[]).flatMap(x=>x.content||[]).filter(x=>x.type==='output_text').map(x=>x.text).join(''):(body.candidates?.[0]?.content?.parts||[]).filter(x=>!x.thought).map(x=>x.text||'').join('');
+ let v;try{v=JSON.parse(txt).concepts;}catch{}
+ if(!Array.isArray(v)||v.length!==3||new Set(v.map(x=>x?.form)).size!==3||new Set(v.map(x=>x?.style)).size!==3||v.some(x=>!x||!logoForms.includes(x.form)||recent.includes(x.form)||!logoStyles.includes(x.style)||!['sans','serif','mono'].includes(x.typography)||
+    !['ink','accent'].every(k=>typeof x[k]==='string'&&conceptColor.test(x[k]))||!cleanLabel(x.name,45)))throw new HttpError(502,'invalid_design','The provider did not return three distinct logo directions.');
+ return json({ok:true,model,concepts:v.map(x=>({form:x.form,style:x.style,typography:x.typography,ink:x.ink,accent:x.accent,name:cleanLabel(x.name,45)}))});
+}
 export async function POST(request) {
   try {
     assertBrowserOrigin(request);
     const data=await input(request, 20000);
+    if(data.action==='logoIdeas')return await logoIdeas(request,data);
     if(data.action==='socialIdeas')return await socialIdeas(request,data);
     if(data.action==='quoteIdeas')return await quoteIdeas(request,data);
     if (Object.hasOwn(data,'action')) return await settingsPost(request,data);

@@ -45,7 +45,8 @@
         <label class="field"><span>Logo type</span><select data-lg-input="type">${types.map((t) => `<option value="${t}" ${t === inp.type ? 'selected' : ''}>${Lg().TYPES[t]}</option>`).join('')}</select></label>
         <details><summary>Logo type guide</summary><p class="small"><b>Wordmark</b> — brand name. <b>Lettermark</b> — initials. <b>Pictorial</b> — recognizable icon. <b>Combination</b> — text and symbol. <b>Emblem</b> — a badge. <b>Abstract</b> — geometric mark. <b>Mascot</b> — character. <b>Monogram</b> — joined initials.</p></details>
         <div class="field"><span>Using letters</span><b style="font-size:1.4rem">${esc(letters)}</b></div></div>
-        <div class="row"><button class="primary" data-lg="generate">✦ Generate 6 concepts</button>${L0.concepts.length ? `<button data-lg="more">↻ New concepts (keeps these)</button>` : ''}</div></section>`;
+        <div class="row"><button class="primary" data-lg="generate">✦ Generate 6 concepts</button><button type="button" data-lg="customAI">AI: New logo directions</button><button type="button" data-lg="newBrief">New logo brief</button>${L0.concepts.length ? `<button data-lg="more">↻ New concepts (keeps these)</button>` : ''}</div></section>`;
+    html += '<details class="card"><summary>Logo design references and print guidance</summary><p class="small">Reference only. A wordmark uses the full name; a lettermark uses initials. Test one-colour and small sizes before selling.</p><p><a href="https://www.canva.com/logos/logo-inspiration/" target="_blank" rel="noopener noreferrer">Canva wordmark and lettermark examples ↗</a> · <a href="https://www.adobe.com/express/learn/blog/how-to-design-a-logo" target="_blank" rel="noopener noreferrer">Adobe vector logo guidance ↗</a></p><p class="small">Download the editable RGB vector master and a transparent preview. CMYK print conversion and proofing are separate.</p></details>';
     if (L0.concepts.length) html += step2(L0);
     if (s) html += step3(s, d);
     return html;
@@ -68,10 +69,10 @@
   }
 
   function step2(L0) {
-    return `<section class="card stack" aria-labelledby="lg2"><div class="row between"><h2 id="lg2">2 · Choose design</h2><span class="small">Three different constructions, silhouettes and typefaces from the same input.</span></div>
+    return `<section class="card stack" aria-labelledby="lg2"><div class="row between"><h2 id="lg2">2 · Choose design</h2><span class="small">Compare editable constructions, silhouettes and typefaces from the same input.</span></div>
       <div class="lg-concepts">${L0.concepts.map((c, i) => { const d = docOf(c), cs = Lg().checks(c, d);
         return `<article class="lg-concept ${i === L0.selected ? 'on' : ''}"><button type="button" class="lg-pick" data-lg="select" data-index="${i}" aria-pressed="${i === L0.selected}" aria-label="Select concept ${i + 1}"><div class="lg-canvas">${svgImg(d)}</div></button>
-        <p class="small"><b>Concept ${i + 1}</b> — ${esc(Lg().describe(c))}</p>${checkSummary(cs)}<div class="row"><button data-lg="select" data-index="${i}">Select</button><button class="primary" data-lg="edit" data-index="${i}">✎ Open in editor</button></div></article>`; }).join('')}</div>
+        <p class="small"><b>Concept ${i + 1}</b> — ${esc(c.directionName||Lg().describe(c))}</p>${checkSummary(cs)}<div class="row"><button data-lg="select" data-index="${i}">Select</button><button class="primary" data-lg="edit" data-index="${i}">✎ Open in editor</button></div></article>`; }).join('')}</div>
       ${sel() ? controls(sel()) : ''}
       ${L0.history.length ? `<details><summary>Earlier concepts (${L0.history.length} set${L0.history.length > 1 ? 's' : ''}, edits kept)</summary><div class="lg-history">${L0.history.map((set, hi) => `<div class="row">${set.map((c, ci) => `<button class="lg-mini" data-lg="restore" data-h="${hi}" data-c="${ci}" title="${esc(Lg().describe(c))}">${svgImg(docOf(c))}</button>`).join('')}</div>`).join('')}</div></details>` : ''}
       <details class="lg-adv"><summary>Advanced: batch run &amp; all 15 constructions</summary>
@@ -210,12 +211,49 @@
     for (const k of ['horizontal', 'stacked', 'icon']) files.push({ name: `layouts/${name}-${k}.svg`, content: Studio.svg(v[k], { embedFonts: true }) }, { name: `layouts/${name}-${k}.png`, content: await pngBytes(v[k], null, 1200) });
     files.push({ name: `canva/${name}-logo.pptx`, content: Studio.pptx(d) });
     if (mocks.revision === Lg().sig(s) + JSON.stringify(s.overrides || {})) for (const k of ['business-card', 'letterhead', 'envelope']) if (mocks[k]) files.push({ name: `mockups/${name}-${k}.png`, content: new Uint8Array(await (await new Promise((ok) => mocks[k].toBlob(ok, 'image/png'))).arrayBuffer()) });
-    files.push({ name: 'README.txt', content: `${s.name} — logo kit (${Lg().describe(s)})\n\nlogo-transparent.svg  editable master (live text + vector paths; open in Illustrator, Figma, Inkscape or re-open in Signaldesk)\nlogo-transparent.png  960 px, real transparency (cut-outs stay transparent)\nlogo-with-background.*  same geometry on ${bg}\npalette.json  exact HEX values of this revision\nbrand-guide.html  visual palette, typography and layouts\nbrand-system.json  machine-readable palette and typography\nlayouts/  horizontal, stacked and compact icon\ncanva/  PPTX for Canva → Import (cut-out letters shown in the background colour there)\nmockups/  stationery renders of this revision (if rendered)\n\nFonts are free Google Fonts.` });
+    files.push({ name: 'README.txt', content: `${s.name} — logo kit (${Lg().describe(s)})\n\nlogo-transparent.svg  editable RGB vector master (live text + vector paths)\nPrint: ask your printer for colour profile and PDF requirements; this kit does not convert to CMYK\nlogo-transparent.png  960 px, real transparency (cut-outs stay transparent)\nlogo-with-background.*  same geometry on ${bg}\npalette.json  exact HEX values of this revision\nbrand-guide.html  visual palette, typography and layouts\nbrand-system.json  machine-readable palette and typography\nlayouts/  horizontal, stacked and compact icon\ncanva/  PPTX for Canva → Import (cut-out letters shown in the background colour there)\nmockups/  stationery renders of this revision (if rendered)\n\nFonts are free Google Fonts.` });
     download(`${name}-logo-kit.zip`, zip(files));
   }
 
   // ---------- actions ----------
   const CONCEPT_COUNT = 6;
+  let lastLogoForms=[],logoBriefRound=0;
+  function newLogoBrief(){
+    const inp=ls().input, options=['a precise editorial composition built around the lettering','a geometric silhouette with an open contour','a distinct high-contrast typographic treatment without effects','a restrained heritage-inspired mark with an asymmetrical accent'];
+    const direction=options[(logoBriefRound++)%options.length];
+    dialog('Logo design brief',`<div class="stack"><p class="small">Copy this brief without an API call.</p><textarea rows="6" id="customLogoBrief" aria-label="Logo design brief">${esc('Create an original '+inp.type+' for '+inp.name+'. Use '+direction+'. Keep the brand spelling exact. Make lettering and vector shapes separately editable. Check the one-colour version, small sizes and transparent background. Do not use third-party marks or stock icons.')}</textarea><div class="row"><button type="button" data-lg="newBrief">New direction</button><button type="button" data-lg="copyBrief">Copy</button></div></div>`);
+  }
+  async function customLogo(){
+    const L0=ls(),inp=structuredClone(L0.input),type=inp.type;
+    if(!inp.name?.trim()){toast('Enter a business name first');return;}
+    if(!['wordmark','lettermark','monogram','combination'].includes(type)){toast('AI directions currently support wordmark, lettermark, monogram and combination.');return;}
+    dialog('AI: New logo directions',`<div class="stack"><p class="small">One optional text request. The studio builds three editable vector concepts, not PNG artwork.</p><label class="field"><span>Optional direction notes</span><textarea rows="3" maxlength="550" id="logoAINotes"></textarea></label><p role="status" id="logoAIMsg">Checking saved text models. Nothing is generated yet.</p><div class="row" id="logoAIProviders"></div></div>`);
+    const box=$('#logoAIProviders'),note=$('#logoAIMsg');
+    try{
+      const j=await fetch('/api/ai/image',{cache:'no-store'}).then(r=>r.json());
+      if(!box.isConnected)return;
+      const providers=Object.entries(j.providers||{}).filter(([,v])=>v.saved&&v.text);
+      note.textContent=providers.length?'Choose your writing model. The request can use API credits.':'No saved provider. Use the free logo concepts, or set up your key in Settings.';
+      for(const [provider,v] of providers){
+        const b=document.createElement('button');b.type='button';b.textContent=(provider==='gemini'?'Gemini':'OpenAI')+' · '+v.text;
+        b.onclick=async()=>{
+          if(!confirm('Request three original logo directions with '+v.text+'? This can use API credits.'))return;
+          const btns=[...box.querySelectorAll('button')];btns.forEach(k=>k.disabled=true);note.textContent='Preparing logo directions…';
+          try{
+            const r=await fetch('/api/ai/image',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'logoIdeas',provider,model:v.text,confirmed:true,recent:lastLogoForms,logoType:type,brand:inp.name,letters:inp.letters,industry:inp.industry,notes:$('#logoAINotes').value})});
+            const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error?.message||'Logo direction request failed.');
+            if(!box.isConnected||ls()!==L0||JSON.stringify(L0.input)!==JSON.stringify(inp))return;
+            const results=Lg().customDirections(inp,j.concepts);
+            if(results.length!==3)throw Error('The provider did not return three usable concepts.');
+            L0.history=[L0.concepts,...(L0.history||[])].filter(x=>x.length).slice(0,8);
+            L0.concepts=results;L0.selected=0;lastLogoForms=results.map(x=>x.directionForm);
+            editing=false;mocks={};undo=[];save();$('#dialog').close();render();
+          }catch(e){note.textContent=e.message;}finally{btns.forEach(k=>k.disabled=false);}
+        };
+        box.append(b);
+      }
+    }catch{if(note.isConnected)note.textContent='Could not check providers. Free concepts still work.';}
+  }
   function generate(more) {
     const L0 = ls();
     if (more && L0.concepts.length) { L0.history.unshift(L0.concepts.map((c) => JSON.parse(JSON.stringify(c)))); L0.history = L0.history.slice(0, 8); }
@@ -288,6 +326,9 @@
       if (k === 'palette') patch.colors = {};
       setSel(Lg().change(sel(), patch)); render(); return; }
     if (a === 'generate') generate(false);
+    else if(a==='customAI')customLogo();
+    else if(a==='newBrief')newLogoBrief();
+    else if(a==='copyBrief'){const field=$('#customLogoBrief');try{await navigator.clipboard.writeText(field.value);toast('Logo brief copied.');}catch{field.select();}}
     else if (a === 'more') generate(true);
     else if (a === 'creativeArt') {
       const selected=sel();if(!selected)return;

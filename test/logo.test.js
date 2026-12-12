@@ -75,3 +75,19 @@ test('batch returns distinct candidates and palette.json has exact HEX', () => {
   assert.ok(v.horizontal.w > v.horizontal.h && v.stacked.h >= v.stacked.w * 0.6 && v.icon.w === v.icon.h);
   assert.ok(Lg.checks(c, Lg.build(c)).every((x) => x.status === 'pass'));
 });
+
+test('custom directions preserve exact name or initials and create different vector silhouettes',()=>{
+ const plans=[
+  {name:'Elbow',form:'open-corner',style:'Minimal',typography:'serif',ink:'#152a35',accent:'#ab253c'},
+  {name:'Seal',form:'round-seal',style:'Editorial',typography:'sans',ink:'#152a35',accent:'#21755a'},
+  {name:'Notch',form:'top-notch',style:'Bold',typography:'mono',ink:'#152a35',accent:'#a4266a'},
+ ];
+ for(const type of ['wordmark','lettermark']){
+  const input={name:'Meridian Health',letters:'MH',type,industry:'Health design'};
+  const p=Studio.logo.customDirections(input,plans),d=p.map(Studio.logo.build);
+  assert.equal(p.length,3);assert.ok(p.every(x=>x.name===input.name&&x.letters===input.letters&&x.type===type));
+  assert.equal(new Set(d.map(x=>Studio.svg(x))).size,3);
+  assert.ok(d.every(x=>x.layers.some(y=>y.key.startsWith('dir-'))&&x.layers.every(y=>y.type!=='image')));
+  assert.ok(d.every(x=>x.layers.some(y=>y.type==='text')));
+ }
+});

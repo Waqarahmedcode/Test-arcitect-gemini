@@ -116,3 +116,19 @@ test('social AI checks one text call, locks scope, rejects repetitive compositio
  globalThis.fetch=async()=>payload([plans[0],plans[0],plans[2]]);
  assert.equal((await ai.POST(req(config,{...data,confirmed:true},c))).status,502);
 });
+
+test('logo AI requires consent, keeps scope specific and returns unique vector instructions only',async()=>{
+ const c=(await save(open)).split(';')[0], input={action:'logoIdeas',provider:'openai',model:open.text,brand:'Meridian',logoType:'wordmark'};
+ assert.equal((await ai.POST(req(config,input,c))).status,409);
+ const styles=['Minimal','Editorial','Bold'],forms=['open-corner','round-seal','top-notch'];
+ let calls=0;
+ globalThis.fetch=async (url,opt)=>{
+  calls++;assert.equal(url,'https://api.openai.com/v1/responses');const b=JSON.parse(opt.body);assert.equal(b.model,open.text);
+  assert.match(b.input,/wordmark/);
+  const concepts=forms.map((form,i)=>({form,style:styles[i],name:'Form '+i,typography:'sans',ink:'#222222',accent:'#bb5522',svg:'<svg/>'}));
+  return new Response(JSON.stringify({output:[{content:[{type:'output_text',text:JSON.stringify({concepts})}]}]}));
+ };
+ const res=await ai.POST(req(config,{...input,confirmed:true},c));assert.equal(res.status,200);assert.equal(calls,1);
+ assert.ok((await res.json()).concepts.every(x=>!x.svg));
+ assert.equal((await ai.POST(req(config,{...input,confirmed:true,recent:[forms[0]]},c))).status,502);
+});

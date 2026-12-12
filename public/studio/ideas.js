@@ -134,6 +134,8 @@
     healthcare:{label:'Healthcare teams', lines:['Care starts with listening.','Steady hands. Kind words.','Good care is always a team effort.','Small acts of care matter.','Skill in the work. Kindness in the room.','Listen first. Show up with care.']},
     students:{label:'Students', lines:['Progress is a page at a time.','Ask the question you almost skipped.','Small notes build big ideas.','Curious today. Capable tomorrow.','Leave room for better questions.','Practice makes the next step easier.']},
     workplace:{label:'Workplace teams', lines:['Work well. Leave room for life.','Good teams make the work clearer.','Make space for the next good idea.','Clear plans beat crowded calendars.','The best work is rarely done alone.','Leave the team stronger than you found it.']},
+    wellness:{label:'Health and wellness',lines:['Build a habit you can keep.','Movement is a kind of care.','Rest is useful work.','Small routines matter.','Make time to feel well.','Start with a kinder pace.']},
+    lifestyle:{label:'Everyday lifestyle',lines:['Make more room for life.','Dress for the day you want.','The good days are made of small things.','Keep the good parts simple.','A little less noise. A little more life.','Take the scenic way today.']},
     gym:{label:'Gym and fitness', lines:['One rep at a time.','Build strength, not excuses.','Rest is part of the work.','Show up for the next set.','Go steady. Get stronger.','Progress has its own pace.']},
   };
   S.QUOTE_SECTORS=Object.fromEntries(Object.entries(SECTORS).map(([k,v])=>[k,v.label]));
