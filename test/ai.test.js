@@ -98,3 +98,21 @@ test('writing uses saved text model after one explicit confirmation and validate
  globalThis.fetch=async()=>new Response(JSON.stringify({candidates:[{content:{parts:[{text:'{"lines":["Repeat","Repeat","Repeat"]}'}]}}]}));
  assert.equal((await ai.POST(req(config,{...data,confirmed:true},c))).status,502);
 });
+
+test('social AI checks one text call, locks scope, rejects repetitive compositions and never returns HTML',async()=>{
+ const c=(await save(gem)).split(';')[0], data={action:'socialIdeas',provider:'gemini',model:gem.text,platform:'Instagram',headline:'Fixture',notes:'editorial'};
+ assert.equal((await ai.POST(req(config,data,c))).status,409);
+ const layouts=['split-studio','stacked-cover','feature-tiles'], styles=['Editorial','Minimal','Bold'];
+ const plans=layouts.map((layout,i)=>({layout,style:styles[i],surface:'flat',bg:'#ffffff',ink:'#121212',accent:'#ff5511',name:'Concept '+i,reason:'Test',html:'<script>alert(1)</script>'}));
+ const payload=concepts=>new Response(JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify({concepts})}]}}]}));
+ let calls=0;
+ globalThis.fetch=async(url,opt)=>{
+  calls++;assert.match(url,/gemini-4-hydrogen:generateContent$/);assert.match(JSON.parse(opt.body).contents[0].parts[0].text,/retain native editable text and shapes/);
+  return payload(plans);
+ };
+ const res=await ai.POST(req(config,{...data,confirmed:true},c));assert.equal(res.status,200);
+ const out=await res.json();assert.equal(out.concepts.length,3);assert.equal(calls,1);assert.ok(out.concepts.every(p=>!p.html));
+ assert.equal((await ai.POST(req(config,{...data,confirmed:true,recent:[layouts[0]]},c))).status,502);
+ globalThis.fetch=async()=>payload([plans[0],plans[0],plans[2]]);
+ assert.equal((await ai.POST(req(config,{...data,confirmed:true},c))).status,502);
+});

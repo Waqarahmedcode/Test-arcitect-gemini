@@ -222,3 +222,15 @@ test('sector and mood affect actual text while native category is preserved',()=
  assert.notEqual(Studio.socialPrompt({...c,socialPlatform:'instagram'},0),Studio.socialPrompt({...c,socialPlatform:'instagram'},1));
  assert.match(Studio.socialPrompt({...c,socialPlatform:'instagram'},1),/3D render/);
 });
+
+test('structured AI social plans change composition, but render as editable native layers',()=>{
+ const c={category:'social',socialPlatform:'instagram',brand:'Fixture',headline:'Keep my headline',audience:'Test',description:'Keep my body',cta:'Read more'};
+ const fields={name:'Fixture',surface:'depth',style:'Bold',bg:'#f0f0ea',ink:'#131313',accent:'#5c2545'};
+ const options=['split-studio','stacked-cover','typographic-frame'].map(layout=>Studio.designs({...c,aiSocialPlan:{...fields,layout}}));
+ assert.equal(options.length,3);
+ const first=options.map(v=>v[0].doc);
+ assert.equal(new Set(first.map(d=>Studio.svg(d))).size,3);
+ assert.ok(first.every(d=>Number.isFinite(d.w)&&d.layers.some(x=>x.type==='text'&&String(x.text).toLowerCase().includes('keep my headline'))));
+ assert.equal(new Set(first.map(d=>{const l=d.layers.find(x=>x.name==='Headline');return [l.x,l.y,l.w].join(',')})).size,3);
+ for(const files of options)assert.ok(files.every(f=>f.doc.layers.every(l=>!(['x','y','w','h'].some(k=>typeof l[k]==='number'&&!Number.isFinite(l[k]))))));
+});
