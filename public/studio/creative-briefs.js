@@ -4,7 +4,7 @@
  const themes={
   'editorial':'Premium editorial art direction: a single clear focal point, directional natural light and precise composition.',
   'cinematic':'Cinematic editorial photography: layered lighting, natural depth, intentional contrast and a credible, uncluttered set.',
-  'sculptural':'Structured 3D composition: use purposeful geometric forms, tactile matte materials, physically plausible lighting and carefully restrained reflections. Keep the scene architectural, not a floating stock collage.',
+  'sculptural':'Structured 3D composition: use purposeful geometric forms, tactile matte materials, physically plausible lighting and controlled reflections. Add soft contact shadows, believable material texture, and clear foreground separation. Keep one hero object and preserve uncluttered crop-safe space, not a floating stock collage.',
   'minimal':'Minimal graphic composition: understated form, a quiet surface, warm neutral light and generous negative space.'
  };
  const DIRECTIONS={
@@ -31,6 +31,12 @@
   const effective=Object.hasOwn(themes,c.siteTheme)?themes[c.siteTheme]:null,p=S.palette(c);
   return (effective||[p.p,p.a,p.d]).join(', ');
  };
+ const NICHE_NOTES={
+  'real-estate':'Real-estate concept: use generic architectural massing or a small neutral architectural model in authentic materials. Do not suggest a real listing or location, add addresses, use property photography as proof, or add developer logos.',
+  ecommerce:'E-commerce concept: isolate one object or supplied product against a clean neutral sweep. No unapproved logos, fake prices or features; never present an imagined item as an actual product.',
+  services:'Professional services concept: use an industry-relevant detail or a restrained composition of tools, without claiming to depict a team, office or client.',
+  creative:'Creative portfolio concept: use a simple, original arrangement of materials and let the supplied work remain the focus. Never imitate unprovided artwork or add signatures.'
+ };
  function brief(c={},purpose='creative',treatment='editorial',slot={}){
   const brand=content(c.brand)||'the supplied brand',name=content(slot.name||c.headline)||'the subject',market=c.siteMarket,platform=c.socialPlatform,portfolio=c.sitePortfolio;
   const line=themes[treatment]||themes.editorial;
@@ -44,7 +50,7 @@
    logo:'Optional raster artwork layer beside a vector logo, not the vector mark. Create one original simple accent or symbol. Do not include text or recreate a trademark. Keep the native lettering and shape layers separate.',
    creative:'Artwork for a digital product. Make one commercially presentable visual with a distinctive subject, tidy negative space and no invented claims.'
   };
-  return [byPurpose[purpose]||byPurpose.creative,'Brand or owner: '+brand+'. Subject: '+name+'.',line,['hero','about','product','work'].includes(purpose)?designDirection(c)?.brief:'',['hero','about','product','work'].includes(purpose)?CARD_FINISHES[siteCardFinish(c)]?.brief:'','Use these brand colours as accents: '+palette(c)+'.',purpose==='hero'?'Create one wide landscape image, preferably 16:9, with a crop-safe focal point. Reserve a quiet left or lower area for separate editable headlines and buttons. Do not render any text.':'Keep the subject away from the outer 10% so it can be cropped and adapted.', 'No watermarks, native type, invented endorsements or logos. Keep all UI text and vector elements separate.',content(slot.description||c.customVisualInstruction)].filter(Boolean).join(' ');
+  return [byPurpose[purpose]||byPurpose.creative,'Brand or owner: '+brand+'. Subject: '+name+'.',line,purpose==='hero'&&Object.hasOwn(NICHE_NOTES,c.siteVisualNiche)?NICHE_NOTES[c.siteVisualNiche]:'',['hero','about','product','work'].includes(purpose)?designDirection(c)?.brief:'',['hero','about','product','work'].includes(purpose)?CARD_FINISHES[siteCardFinish(c)]?.brief:'','Use these brand colours as accents: '+palette(c)+'.',purpose==='hero'?'Create one wide landscape image, preferably 16:9, with a crop-safe focal point. Reserve a quiet left or lower area for separate editable headlines and buttons. Do not render any text.':'Keep the subject away from the outer 10% so it can be cropped and adapted.', 'No watermarks, native type, invented endorsements or logos. Keep all UI text and vector elements separate.',content(slot.description||c.customVisualInstruction)].filter(Boolean).join(' ');
  }
  S.siteCardFinish=siteCardFinish;
  S.SITE_CARD_FINISHES=CARD_FINISHES;
