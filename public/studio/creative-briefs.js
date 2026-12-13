@@ -23,13 +23,14 @@
   solid:{label:'Solid editorial',brief:'Finish: flat editorial paper and crisp edges, with no gloss.'},
   clay:{label:'Soft clay',brief:'Finish: tactile matte clay, gently rounded surfaces and soft contact shadows.'},
   gloss:{label:'Glossy gradient',brief:'Finish: controlled glossy highlights and a gentle gradient using the stated palette; keep legibility and avoid visual clutter.'},
+  glass:{label:'Pastel glass',brief:'Use softly frosted layers, distinct pastel tiles and controlled sheen. Keep labels on an opaque readable layer.'},
   'soft-depth':{label:'Soft depth · neumorphic',brief:'Use tonal depth and soft light, with real contrast for controls.'},
   sculpted:{label:'Sculpted 3D',brief:'Use a softly sculpted surface and a controlled highlight; avoid noisy decoration.'},
   pinned:{label:'Pinned accent',brief:'Finish: one restrained pin-like accent on an aligned editorial card; no tilting or visual clutter.'}
  };
  function siteCardFinish(c={}){return Object.hasOwn(CARD_FINISHES,c.siteCardFinish)?c.siteCardFinish:'';}
  const palette=c=>{
-  const themes={'sea-sun':['#0e6457','#e8bd46','#143b36'],'ink-cream':['#4b3228','#9b4f36','#352822'],'cool-slate':['#214667','#42718b','#192f48']};
+  const themes={'lavender-mist':['#4d4073','#6b5991','#35294c'],'warm-peach':['#663c35','#9c503d','#432824'],'sea-sun':['#0e6457','#e8bd46','#143b36'],'ink-cream':['#4b3228','#9b4f36','#352822'],'cool-slate':['#214667','#42718b','#192f48']};
   const effective=Object.hasOwn(themes,c.siteTheme)?themes[c.siteTheme]:null,p=S.palette(c);
   return (effective||[p.p,p.a,p.d]).join(', ');
  };
@@ -40,6 +41,8 @@
   creative:'Creative portfolio concept: use a simple, original arrangement of materials and let the supplied work remain the focus. Never imitate unprovided artwork or add signatures.'
  };
  const STARTER_BRIEFS={
+  'amber-freelancer':'Warm portrait editorial: cream paper, restrained amber accent and crop-safe portrait framing. Do not depict a real person without their supplied photo.',
+  'pastel-glass-shop':'Tactile pastel product visual: pearl backdrop, softly sculpted forms, separate aqua-lilac glass highlights and one clear focal point.',
   freelancer:'Editorial freelancer cover: use a warm, restrained surface beside an uploaded portrait or representative work. Keep calm crop space and avoid inventing a person or client.',
   'real-estate':'Architecture as a visual concept: neutral massing and materials only. No visual or caption should claim a real property, address, agency or listing.',
   restaurant:'Editorial food photography: one plate on a believable tabletop, natural warm directional light and recognizable textures. Avoid brand marks and do not invent a dish offered by the business.',

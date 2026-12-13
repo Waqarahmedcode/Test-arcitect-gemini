@@ -61,7 +61,7 @@
         if(next){next.href='checkout.html'+pack();next.hidden=!n;}
         document.querySelectorAll('a[href]').forEach(function(a){
           if(a.hasAttribute('data-cart-link')||a.hasAttribute('data-cart-next')||a.hasAttribute('data-site-home'))return;
-          var m=(a.getAttribute('href')||'').match(/^((?:index|about|contact|cart|checkout|privacy|terms|work)\\.html)(?:\\?cart=[^#]*)?(#.*)?$/);
+          var m=(a.getAttribute('href')||'').match(/^((?:index|about|contact|cart|checkout|privacy|terms|work|page-[a-z0-9]+(?:-[a-z0-9]+)*)\\.html)(?:\\?cart=[^#]*)?(#.*)?$/);
           if(!m)return;
           var hash=m[2]||'';if(hash.startsWith('#cart-'))hash='';
           a.setAttribute('href',m[1]+'?cart='+encodeURIComponent(pack())+hash);
@@ -83,6 +83,20 @@
   const socialPlatforms={instagram:['Instagram','◎'],linkedin:['LinkedIn','in'],behance:['Behance','Bē'],facebook:['Facebook','f'],youtube:['YouTube','▶'],pinterest:['Pinterest','P'],github:['GitHub','GH'],tiktok:['TikTok','♪'],dribbble:['Dribbble','◉'],whatsapp:['WhatsApp','◔'],x:['X','𝕏'],custom:['Website','↗']};
   const optionalFooterUrl=raw=>{try{const u=new URL(String(raw||''));return u.protocol==='https:'&&!u.username&&!u.password&&u.hostname.includes('.')?u.href:'';}catch{return '';}};
   function legalTargets(c){const show=c.siteLegalDrafts!=='hide';return [{file:'privacy.html',page:'privacy',title:'Privacy',url:optionalFooterUrl(c.sitePrivacyUrl)},{file:'terms.html',page:'terms',title:'Terms',url:optionalFooterUrl(c.siteTermsUrl)}].map(x=>({...x,link:x.url||(show?x.file:'')})).filter(x=>x.link);}
+  const CUSTOM_SLUG=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+  function customPageSlug(value){
+    return typeof value==='string'?value.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').slice(0,48).replace(/^-|-$/g,''):'';
+  }
+  function customSitePages(c){
+    if(!Array.isArray(c?.siteCustomPages))return [];
+    const seen=new Set(),pages=[];
+    for(const p of c.siteCustomPages.slice(0,24)){
+      if(typeof p?.slug!=='string'||!CUSTOM_SLUG.test(p.slug)||p.slug.length>48||seen.has(p.slug)||typeof p.title!=='string'||typeof p.content!=='string')continue;
+      const title=p.title.trim().slice(0,70), content=p.content.trim().slice(0,8500);if(!title||!content)continue;
+      seen.add(p.slug);pages.push({slug:p.slug,title,content,file:'page-'+p.slug+'.html'});if(pages.length===8)break;
+    }
+    return pages;
+  }
   function landingHtml(c, page = 'index') {
     const pal = S.palette(c), v = Math.max(0, Math.trunc(+c.variant || 0)) % 3, dark = c.siteLayoutTone==='dark'||(c.siteLayoutTone!=='light'&&v===2), centered = v === 1;
     const f = S.fonts(c, S.rng(`${c.brand}|fonts|${c.seed || 0}|${c.siteTypographyVariant??(c.variant || 0)}`));
@@ -137,6 +151,7 @@
     const accentInk=S.contrast(pal.p,bg)>=4.5?pal.p:S.readableOn(bg,'#111111','#ffffff');
     const accentOnWhite=S.contrast(pal.p,'#ffffff')>=4.5?pal.p:'#111111';
     const ctaDark=S.mix(pal.p,'#000000',.72);
+    const customPages=customSitePages(c),openCustom=customPages.find(p=>page==='custom:'+p.slug);
     const css = `:root{--p:${pal.p};--a:${pal.a};--d:${pal.d};--s:${pal.s};--bg:${bg};--ink:${ink};--muted:${muted};--card:${card};--accent-ink:${accentInk};--accent-on-white:${accentOnWhite};--cta-dark:${ctaDark};--h:'${f.h}',Georgia,serif;--b:'${f.b}',system-ui,sans-serif}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 var(--b)}img{max-width:100%;display:block}a{color:inherit}
 .wrap{width:min(1200px,100% - 40px);margin:auto}h1,h2,h3{font-family:var(--h);font-weight:${f.hw};line-height:1.08;margin:0 0 .4em${f.upper ? ';text-transform:uppercase' : ''}}h1{font-size:clamp(2.4rem,5.5vw,4.6rem)}h2{font-size:clamp(1.8rem,3.6vw,3rem)}h3{font-size:1.3rem}
@@ -222,6 +237,10 @@ nav ul a.on{opacity:1;color:var(--p)}
     .hero.hero-overlay{min-height:340px;position:relative;display:grid;grid-template-columns:minmax(0,1fr);isolation:isolate;align-items:end;overflow:hidden;border-radius:24px;margin-top:18px;margin-bottom:22px}.hero-overlay .hero-media{position:absolute;inset:0;aspect-ratio:auto;border-radius:inherit;clip-path:none;z-index:-2}.hero-overlay:after{position:absolute;inset:0;content:"";background:linear-gradient(90deg,#101722ed,#1017223d);z-index:-1}.hero-overlay .overlay-copy{padding:clamp(16px,4vw,58px);max-width:42rem}.hero-overlay h1,.hero-overlay p,.hero-overlay .eyebrow,.hero-overlay .ghost{color:white}
     .site-footer .wrap{display:block}.site-footer-main{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:18px 28px}.site-footer-logo{margin:0;font-size:1.12rem;opacity:1}.site-footer-note{margin:.45rem 0 0;max-width:40ch}.site-footer-nav{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:.88rem}.site-footer-links,.site-footer-contact{min-width:0;display:grid;gap:7px;font-size:.84rem}.site-footer-contact a{overflow-wrap:anywhere}.site-footer-legal{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;font-size:.75rem;border-top:1px solid #fff4;margin:22px 0 0;padding-top:12px}.site-footer .social-links{flex-wrap:wrap}.site-footer .social-links a{background:linear-gradient(160deg,#fff3,#0003);box-shadow:0 4px 0 #0004,inset 0 1px 1px #fff5;opacity:1}
     @media(max-width:780px){.wrap{width:calc(100% - 28px)}.site-nav>.wrap{padding-inline:2px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 10px}.site-nav .brand{grid-column:1;grid-row:1;min-width:0;font-size:.98rem}.site-nav>.wrap>.btn{grid-column:2;grid-row:1;display:inline-flex;padding:7px 9px;font-size:.71rem}.site-nav ul.site-menu{grid-row:2;grid-column:1/-1;justify-content:flex-start;padding:5px 0;line-height:1.35}.site-nav-single-cta>.wrap>.btn{display:none}.site-nav-hamburger ul.site-menu{display:none}.site-nav-hamburger .site-drawer{display:block;grid-column:1/-1;margin:0;padding:0;border:0;background:none;min-width:0}.site-drawer summary{display:inline-flex;gap:6px;align-items:center;border-radius:8px;background:var(--card);padding:7px 9px;font-size:.76rem;list-style:none}.site-drawer summary::-webkit-details-marker{display:none}.site-drawer ul{display:flex;flex-wrap:wrap;gap:8px 14px;overflow:visible;white-space:normal;margin:6px 0 0;padding:0 0 8px;font-size:.8rem}.site-footer-main{gap:16px}.site-footer-nav{min-width:0}.site-footer{padding:26px 0}.hero{gap:clamp(14px,4vw,35px);min-width:0}.hero h1{overflow-wrap:anywhere}.hero-overlay:after{background:linear-gradient(8deg,#101722f8,#10172268)}.hero-overlay{min-height:300px}.grid,.products{max-width:100%;min-width:0}.site-card-size-compact .grid{gap:9px}.site-card-size-compact .card{padding:12px}.hero-media{min-width:0}}
+    .site-nav>.wrap{height:auto;min-height:72px;padding-block:7px}.site-nav .brand span,.site-nav li a{overflow-wrap:anywhere}.site-nav ul.site-menu>li{min-width:0}
+    .site-footer .wrap{max-width:1200px}.site-footer-main{gap:18px clamp(14px,3vw,36px)}.site-footer-main>div:first-child{flex:1 1 170px;min-width:0}.site-footer-logo strong,.site-footer-note,.site-footer-legal a{overflow-wrap:anywhere}.site-footer-nav{gap:8px 14px;justify-content:flex-start}.site-footer-links b,.site-footer-contact b{line-height:1.4}.site-footer-legal{justify-content:space-between;text-align:start}.site-footer-legal>div{display:flex;gap:8px 14px;flex-wrap:wrap}
+    .site-custom-content{padding-top:clamp(18px,4vw,36px);max-width:72ch}.site-custom-content p{white-space:pre-line;overflow-wrap:anywhere}.site-custom-page h1{overflow-wrap:anywhere}
+    @media(max-width:780px){.site-nav>.wrap{min-height:0;padding-block:6px;column-gap:8px}.site-nav .brand{min-block-size:36px}.site-nav-hamburger .site-drawer{grid-column:1/-1;grid-row:2;min-width:0;border-top:1px solid var(--line)}.site-nav-hamburger .site-drawer:not([open])>ul{display:none}.site-nav-hamburger .site-drawer summary{min-height:44px;padding:6px 10px;margin:2px 0 0}.site-nav-hamburger .site-drawer ul{gap:3px 10px;padding:4px 0 8px;margin:0}.site-nav-hamburger .site-drawer li{min-width:0}.site-nav-hamburger .site-drawer a{display:flex;align-items:center;padding:4px;min-height:40px;line-height:1.35}.site-footer-main{display:grid;grid-template-columns:minmax(0,1fr);gap:15px;justify-items:start}.site-footer-nav{display:flex;flex-wrap:wrap;margin:0}.site-footer-legal{margin-top:16px;gap:7px 12px}}
     .site-fluid.site-button-gloss :is(.hero .btn:not(.ghost),.site-nav .btn,.product .btn,.catalog-product .btn){background-image:linear-gradient(180deg,#ffffff32 0%,#ffffff12 2px,transparent 6px,transparent calc(100% - 5px),#00000020)!important}
     .site-fluid.hero-focal-center .hero-media>img{object-position:50% 50%}.site-fluid.hero-focal-upper .hero-media>img{object-position:50% 22%}.site-fluid.hero-focal-left .hero-media>img{object-position:23% 50%}.site-fluid.hero-focal-right .hero-media>img{object-position:77% 50%}
     [hidden]{display:none!important}.site-depth-raised .card,.site-depth-raised .product{box-shadow:0 18px 42px color-mix(in srgb,var(--ink) 16%,transparent)}.site-depth-lite .card,.site-depth-lite .product{box-shadow:0 8px 20px color-mix(in srgb,var(--ink) 8%,transparent)}.cart-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #bebebe}.cart-row button{font:inherit}
@@ -235,10 +254,12 @@ nav ul a.on{opacity:1;color:var(--p)}
     .site-fluid.site-card-finish-clay :is(.card:not(.hl),.product,.catalog-product){background:var(--card);background:linear-gradient(150deg,var(--card),color-mix(in srgb,var(--card) 94%,var(--s)));border-color:var(--line);box-shadow:inset 0 1px 0 #fff2,0 7px 20px #00000018}
     .site-fluid.site-card-finish-gloss :is(.card:not(.hl),.product,.catalog-product){background:var(--card);background:linear-gradient(146deg,var(--card) 15%,color-mix(in srgb,var(--card) 95%,var(--p)) 52%,color-mix(in srgb,var(--card) 91%,var(--a)));border-color:var(--line);box-shadow:inset 0 1px 0 #fff3,0 5px 16px #00000016}
     .site-fluid.site-card-finish-pinned :is(.card:not(.hl),.product,.catalog-product){background:var(--card);background:linear-gradient(var(--a),var(--a)) no-repeat top 0 left 18px / 22px 3px,var(--card);border-color:var(--line)}
+    .site-fluid.site-card-finish-glass :is(#features .card,.product){border:1px solid #ffffffb0;border-radius:18px;box-shadow:inset 0 1px 1px #fffc,0 8px 21px #48406317;background-clip:padding-box;backdrop-filter:blur(10px);color:var(--ink)}
+    .site-starter-pastel-glass-shop .hero-media{border-radius:18px;box-shadow:0 20px 40px #513d6b26}.site-starter-pastel-glass-shop .hero .actions .btn{border-radius:12px}.site-starter-amber-freelancer .hero:not(.hero-overlay) .hero-media{border-radius:30px 30px 13px 13px}.site-starter-amber-freelancer .hero h1{letter-spacing:-.04em}.site-starter-amber-freelancer #features h3{font-size:1.36rem}
 </style><style id="site-visual-theme">${theme}${imageEdges||''}${gradientCss}</style></head><body class="site-fluid portfolio-look-${portfolioLook||'default'} ${role?`site-role site-role-${starter?.role||"custom"} site-role-layout-${v}`:''} site-starter-${starter?.id||'none'} site-direction-${directionId} site-card-finish-${cardFinish} hero-focal-${heroFocus} site-button-${['gloss','clay','quiet'].includes(c.siteButtonLook)?c.siteButtonLook:'default'} site-menu-font-${menuType} site-card-size-${compactCards?'compact':'regular'} hero-frame-${heroFrame||'default'} site-shape-${shape} site-depth-${c.siteCardDepth==='raised'?'raised':c.siteCardDepth==='flat'?'flat':'lite'}">`;
     const layout=['split','centered','catalog'][v];
-    const navLinks=[['index.html','Home'],['about.html','About'],...(role?[['work.html',role.page]]:storefrontLink?[['index.html#shop','Shop']]:b2b||portfolio||lead?[['index.html#features',personal?'Experience':portfolio&&portfolioMode!=='freelance'?'Work':lead?'Benefits':'Services']]:[['index.html#features','Features']]),['contact.html','Contact'],...(commerce?[['cart.html','Cart'],...(page==='checkout'?[['checkout.html','Checkout']]:[])]:[]),...(c.siteDetails==='show'?[['index.html#features','Details']]:[])];
-    const linkMarkup=(h,t)=>{const active=Object.hasOwn({index:'index.html',about:'about.html',contact:'contact.html',work:'work.html',cart:'cart.html',checkout:'checkout.html'},page)&&({index:'index.html',about:'about.html',contact:'contact.html',work:'work.html',cart:'cart.html',checkout:'checkout.html'}[page]===h);return `<a href="${h}"${active?' class="on" aria-current="page"':''}>${t}</a>`;};
+    const navLinks=[['index.html','Home'],['about.html','About'],...(role?[['work.html',role.page]]:storefrontLink?[['index.html#shop','Shop']]:b2b||portfolio||lead?[['index.html#features',personal?'Experience':portfolio&&portfolioMode!=='freelance'?'Work':lead?'Benefits':'Services']]:[['index.html#features','Features']]),['contact.html','Contact'],...(commerce?[['cart.html','Cart'],...(page==='checkout'?[['checkout.html','Checkout']]:[])]:[]),...(c.siteDetails==='show'?[['index.html#features','Details']]:[]),...customPages.map(p=>[p.file,p.title])];
+    const linkMarkup=(h,t)=>{const active=openCustom?.file===h||Object.hasOwn({index:'index.html',about:'about.html',contact:'contact.html',work:'work.html',cart:'cart.html',checkout:'checkout.html'},page)&&({index:'index.html',about:'about.html',contact:'contact.html',work:'work.html',cart:'cart.html',checkout:'checkout.html'}[page]===h);return `<a href="${h}"${active?' class="on" aria-current="page"':''}>${esc(t)}</a>`;};
     const menu=navLinks.map(([href,label])=>`<li>${linkMarkup(href,label)}</li>`).join('');
     const nav=`<nav class="nav-${layout} site-nav site-nav-${navMode}${b2b&&page==='index'?' site-nav-single-cta':''}" aria-label="Main navigation"><div class="wrap"><a class="brand" href="index.html">${brandIcon}<span>${esc(c.brand)}</span></a><ul class="site-menu">${menu}</ul><details class="site-drawer"><summary aria-label="Open navigation"><span aria-hidden="true">☰</span> Menu</summary><ul>${menu}</ul></details>${commerce?'<a class="btn" data-cart-link href="cart.html">Cart (0)</a>':b2b?`<a class="btn" href="${esc(booking)}">${booking==='contact.html'?'Request a meeting':'Book a meeting'}</a>`:`<a class="btn" href="${storefrontLink?'index.html#shop':'contact.html'}">${storefrontLink?'Shop':b2c?'Contact':'Get started'}</a>`}</div></nav>`;
     const footerEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.siteFooterEmail||'')?String(c.siteFooterEmail).slice(0,120):'';
@@ -250,6 +271,10 @@ nav ul a.on{opacity:1;color:var(--p)}
     const ctaBand = `<section><div class="wrap"><div class="cta-band"><div><h2>Ready when you are.</h2><p>${b2b?'Tell us what you would like to discuss.':'Get in touch to ask a question.'}</p></div><a class="btn" href="${b2b?esc(booking):'contact.html'}">${b2b?'Request a meeting':'Contact us'} →</a></div></div></section>`;
     const contactList = `<ul class="info"><li>${iconSvg('mail', pal.p, pal.a, pal.s)}<a href="mailto:${mail}">${mail}</a></li><li>${iconSvg('phone', pal.p, pal.a, pal.s)}+1 (555) 010-2030</li><li>${iconSvg('pin', pal.p, pal.a, pal.s)}Studio 4, Market Street</li></ul>`;
     const form = `<form class="card" action="mailto:${mail}" method="post" enctype="text/plain"><label>Your name<input name="name" autocomplete="name" required></label><label>Email address<input name="email" type="email" autocomplete="email" required></label><label>Message<textarea name="message" required></textarea></label><button class="btn" type="submit">Send message</button></form>`;
+    if(openCustom){
+      const paragraphs=openCustom.content.split(/\n\s*\n/).map(text=>`<p>${esc(text)}</p>`).join('');
+      return head(openCustom.title+' | '+c.brand)+nav+`<main class="wrap site-custom-page"><header class="page-hero"><h1>${esc(openCustom.title)}</h1></header><section class="site-custom-content" aria-label="${esc(openCustom.title)}">${paragraphs}</section></main>`+footer;
+    }
     if(page==='privacy'||page==='terms'){
       const name=page==='privacy'?'Privacy notice':'Terms of use';
       const intro=page==='privacy'?'Describe what information this site collects, why it is used, and how visitors can ask about it.':'Describe the terms that apply to your website, services or products.';
@@ -336,7 +361,7 @@ ${b2b||b2c?'':`<section><div class="wrap"><div class="eyebrow">Team</div><h2>The
     })() + footer;
   }
   const PAGES = [['index.html', 'Home page', 'index'], ['about.html', 'About us page', 'about'], ['contact.html', 'Contact us page', 'contact']];
-  function sitePages(c) { return [...(commerceOn(c)?[...PAGES,['cart.html','Cart','cart'],['checkout.html','Checkout','checkout']]:PAGES),...(S.portfolioRole?.(c)?[['work.html',S.portfolioRole(c).page,'work']]:[]),...legalTargets(c).filter(v=>!v.url).map(v=>[v.file,v.title,v.page])].map(([file,label,page])=>({file,label,html:landingHtml(c,page)})); }
+  function sitePages(c) { return [...(commerceOn(c)?[...PAGES,['cart.html','Cart','cart'],['checkout.html','Checkout','checkout']]:PAGES),...(S.portfolioRole?.(c)?[['work.html',S.portfolioRole(c).page,'work']]:[]),...legalTargets(c).filter(v=>!v.url).map(v=>[v.file,v.title,v.page]),...customSitePages(c).map(p=>[p.file,p.title,'custom:'+p.slug])].map(([file,label,page])=>({file,label,html:landingHtml(c,page)})); }
   // Script injected into the in-app preview only (never into downloaded files):
   // page links switch preview tabs; in edit mode text becomes editable and photos replaceable.
   function previewScript(edit, ownCover=false) {
@@ -389,6 +414,8 @@ window.addEventListener('message',function(e){if(!e.data||!e.data.sdPhoto)return
   S.sitePreviewFitStyle=PREVIEW_FIT;
   S.fullSitePreview=fullSitePreview;
   S.siteSocialPlatforms=socialPlatforms;
+  S.customSitePages=customSitePages;
+  S.customPageSlug=customPageSlug;
   S.sitePages = sitePages;
   S.productDestination = productDestination;
   S.checkoutProducts = checkoutProducts;
