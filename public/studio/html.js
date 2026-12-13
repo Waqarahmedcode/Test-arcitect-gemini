@@ -146,6 +146,8 @@
     const b2bComposition=(c.siteMarket==='b2b'||b2bPlan)&&['magazine','corporate','cinematic'].includes(c.siteB2BComposition)?c.siteB2BComposition:'';
     const b2bCardShape=['soft','square','cut'].includes(c.siteMotif)?c.siteMotif:'';
     const b2bHeroSide=(c.siteMarket==='b2b'||b2bPlan)&&['text-left','image-left'].includes(c.siteB2BHeroSide)?c.siteB2BHeroSide:'';
+    const navPresentation=['inline','masthead','drawer'].includes(c.siteNavPresentation)?c.siteNavPresentation:'';
+    const heroComposition=['split','reverse','spotlight','type'].includes(c.siteHeroComposition)?c.siteHeroComposition:'';
     const navMode=['hamburger','wrap'].includes(c.siteNavMode)?c.siteNavMode:'wrap';
     const realMail=raw=>{const a=String(raw||'').trim().slice(0,120);return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)&&!/@(?:example\.(?:com|org|net)|[^.]+\.example)$/i.test(a)?a:'';};
     const b2cEmail=realMail(c.siteFooterEmail)||realMail(c.email);
@@ -170,7 +172,7 @@
     const poster = !portfolio && c.heroStyle === 'editorial-poster';
     const price = portfolio?'':String(c.heroPrice || '').trim();
     const photo2=Object.hasOwn(c,'siteAboutPhoto')?c.siteAboutPhoto:personal?c.siteProfilePhoto:(c.photos||[])[1]||photo;
-    const showHero=c.siteHeroMode!=='none', showAbout=c.siteAboutMode!=='none';
+    const showHero=c.siteHeroMode!=='none'&&heroComposition!=='type', showAbout=c.siteAboutMode!=='none';
     const logoSrc=typeof c.siteLogo?.src==='string'&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(c.siteLogo.src)?c.siteLogo.src:'';
     const shape=['soft','square','cut'].includes(c.siteMotif)?c.siteMotif:(['soft','square','cut'][v]);
     const art = (cls) => `<div class="art ${cls}" aria-hidden="true"><span class="orb"></span><span class="tile">${iconSvg(S.iconFor(`${c.brand} ${c.headline}`, c.brand), '#ffffff', pal.d, pal.a)}</span><span class="dot"></span></div>`;
@@ -664,13 +666,59 @@ nav ul a.on{opacity:1;color:var(--p)}
 .site-fluid:is(.sd-price-palette-pearl,.sd-price-palette-lagoon,.sd-price-palette-sunset) #shop .sd-price-card .pbody{background:linear-gradient(151deg,var(--sd-price-a),var(--sd-price-b));color:#20253a}
 .site-fluid:is(.sd-price-palette-pearl,.sd-price-palette-lagoon,.sd-price-palette-sunset) #shop .sd-price-card:nth-child(2n) .pbody{background:linear-gradient(151deg,var(--sd-price-c),var(--sd-price-a))}
 .site-fluid:is(.sd-price-palette-pearl,.sd-price-palette-lagoon,.sd-price-palette-sunset) #shop .sd-price-card .pbody :is(h3,p,.pprice,.old,.sd-demo-price small,.sd-price-features){color:#20253a}
+@media(min-width:781px){
+.site-fluid .site-nav.sd-nav-inline>.wrap,.site-fluid .site-nav.sd-nav-drawer>.wrap{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(0,2.4fr) auto;min-height:62px;gap:8px clamp(8px,1.5vw,16px);position:relative}
+.site-fluid .site-nav:is(.sd-nav-inline,.sd-nav-drawer) .brand{grid-area:1/1}
+.site-fluid .site-nav:is(.sd-nav-inline,.sd-nav-drawer)>.wrap>.btn{grid-area:1/3;margin:0}
+.site-fluid .site-nav.sd-nav-inline ul.site-menu{display:flex;grid-area:1/2;justify-content:flex-end;margin:0}
+.site-fluid .site-nav.sd-nav-masthead>.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);gap:3px 10px;text-align:center;position:relative}
+.site-fluid .site-nav.sd-nav-masthead .brand{grid-area:1/2;justify-content:center;min-height:42px;margin:0}
+.site-fluid .site-nav.sd-nav-masthead ul.site-menu{display:flex;grid-area:2/1/2/4;justify-content:center;margin:0;padding:6px 0;border-top:1px solid var(--line)}
+.site-fluid .site-nav.sd-nav-masthead>.wrap>.btn{grid-area:1/3;justify-self:end;margin:0}
+.site-fluid .site-nav.sd-nav-drawer ul.site-menu{display:none}
+.site-fluid .site-nav.sd-nav-drawer .site-drawer{display:block;grid-area:1/2;justify-self:end;margin:0;border:0;padding:0;background:transparent}
+.site-fluid .site-nav.sd-nav-drawer .site-drawer summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:7px;padding:6px 10px}
+.site-fluid .site-nav.sd-nav-drawer .site-drawer[open]>ul{display:grid;position:absolute;top:100%;right:0;grid-template-columns:repeat(2,minmax(0,1fr));width:min(380px,95vw);border:1px solid var(--line);padding:10px 14px;margin:0;background:var(--header-bg,var(--bg));box-shadow:0 10px 28px #19223224;border-radius:10px}
+.site-fluid .site-nav.sd-nav-drawer .site-drawer[open]>ul a{display:flex;align-items:center;min-height:36px}
+}
+.site-fluid .hero.sd-arranged-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:none;align-items:center;gap:clamp(16px,4vw,55px);padding:clamp(24px,6vw,76px) 0;text-align:left}
+.site-fluid .hero.sd-arranged-hero .sd-arranged-copy{min-width:0;grid-area:auto}
+.site-fluid .hero.sd-arranged-hero .sd-arranged-copy h1{line-height:1.02;letter-spacing:-.053em;text-wrap:balance;overflow-wrap:anywhere}
+.site-fluid .hero.sd-arranged-hero .sd-arranged-copy p{margin-inline:0;text-align:left;max-width:52ch}
+.site-fluid .hero.sd-arranged-hero .actions{justify-content:flex-start;gap:8px;flex-wrap:wrap}
+.site-fluid .hero.sd-arranged-hero>:is(.hero-media,.sd-digital-stage){grid-area:auto;min-width:0}
+.site-fluid .hero.sd-arranged-hero>.hero-media{aspect-ratio:3/2;min-height:0}
+.site-fluid .hero.sd-arranged-hero.sd-hero-spotlight{grid-template-columns:minmax(0,1fr);text-align:center;gap:18px;padding-block:clamp(20px,5vw,55px)}
+.site-fluid .sd-hero-spotlight .sd-arranged-copy h1{max-width:18ch;margin-inline:auto}
+.site-fluid .sd-hero-spotlight .sd-arranged-copy p{margin-inline:auto;text-align:center}
+.site-fluid .sd-hero-spotlight .actions{justify-content:center}
+.site-fluid .sd-hero-spotlight>:is(.hero-media,.sd-digital-stage){width:min(100%,57rem);margin-inline:auto}
+.site-fluid .sd-hero-spotlight>.hero-media{aspect-ratio:2/1;background:var(--s)}
+.site-fluid .sd-hero-spotlight .hero-media>img{object-fit:contain}
+.site-fluid .sd-hero-spotlight .hero-media>.cover-sample{background-size:contain;background-repeat:no-repeat;background-position:center}
+.site-fluid .hero.sd-arranged-hero.no-hero-media{grid-template-columns:minmax(0,1fr);max-width:780px}
+.site-fluid .hero.sd-arranged-hero.sd-hero-type{text-align:center}
+.site-fluid .hero.sd-arranged-hero.sd-hero-type .sd-arranged-copy p{margin-inline:auto;text-align:center}
+.site-fluid .hero.sd-arranged-hero.sd-hero-type .actions{justify-content:center}
+@media(min-width:781px){
+.site-fluid .hero.sd-arranged-hero.sd-hero-reverse .sd-arranged-copy{grid-column:2;grid-row:1}
+.site-fluid .hero.sd-arranged-hero.sd-hero-reverse>:is(.hero-media,.sd-digital-stage){grid-column:1;grid-row:1}
+}
+@media(max-width:780px){
+.site-fluid .hero.sd-arranged-hero{grid-template-columns:minmax(0,1fr)}
+.site-fluid .sd-hero-spotlight>.hero-media{aspect-ratio:4/3}
+}
+.site-fluid.sd-niche-shop #shop .product .pbody{display:flex;flex:1;flex-direction:column;align-items:flex-start;gap:6px}
+.site-fluid.sd-niche-shop #shop .product .pbody :is(p,h3){margin:0}
+.site-fluid.sd-niche-shop #shop .product .pbody .shop-links{margin-top:auto;padding-top:6px}
+.site-fluid.sd-niche-shop #shop .product .pbody .btn{min-height:42px}
 </style><style id="site-visual-theme">${theme}${imageEdges||''}${gradientCss}${nightTheme}${headerTheme}</style></head><body class="site-fluid ${['pearl','lagoon','sunset'].includes(c.sitePriceCardPalette)?'sd-price-palette-'+c.sitePriceCardPalette+' ':''}${typeStyle?'sd-niche-typography ':''}${typeShopKey?'sd-niche-shop sd-shop-'+typeShopKey+' ':''}${portfolio?'sd-niche-portfolio ':''}${heroDepth?'sd-depth-'+heroDepth+' ':''}${digitalLook?'sd-digital sd-digital-'+digitalLook+' ':''}${b2bComposition?'site-b2b-composition sd-b2b-'+b2bComposition+' ':''}${b2bCardShape?'sd-b2b-shape-'+b2bCardShape+' ':''}${b2bHeroSide?'site-b2b-hero-'+b2bHeroSide+' ':''}${b2bRefined?'site-b2b-refined ':''}${layoutFamily?'site-layout site-layout-family-'+layoutFamily:''} portfolio-look-${portfolioLook||'default'} ${role?`site-role site-role-${starter?.role||"custom"} site-role-layout-${v}`:''} site-starter-${starter?.id||'none'} site-direction-${directionId} site-shop-${shop?.key||'none'} site-card-finish-${cardFinish} hero-focal-${heroFocus} site-button-${['gloss','clay','quiet','liquid-glass','raised-outline'].includes(c.siteButtonLook)?c.siteButtonLook:'default'} site-portrait-grid-${portfolio&&['portrait','uncropped'].includes(c.sitePortraitGrid)?c.sitePortraitGrid:'default'} site-menu-font-${menuType} site-card-size-${compactCards?'compact':'regular'} hero-frame-${heroFrame||'default'} site-shape-${shape} site-depth-${c.siteCardDepth==='raised'?'raised':c.siteCardDepth==='flat'?'flat':'lite'}">`;
     const layout=['split','centered','catalog'][v];
     const navLinks=[['index.html','Home'],['about.html','About'],...(role?[['work.html',role.page]]:b2bPlan?[['index.html#features',b2bPlan.nav]]:storefrontLink?[['index.html#shop',shop?.nav||'Shop']]:b2b||portfolio||lead?[['index.html#features',personal?'Experience':portfolio&&portfolioMode!=='freelance'?'Work':lead?'Benefits':'Services']]:[['index.html#features','Features']]),...(!b2c||b2cContactConfigured?[['contact.html','Contact']]:[]),...(commerce?[['cart.html','Cart'],...(page==='checkout'?[['checkout.html','Checkout']]:[])]:[]),...(c.siteDetails==='show'?[['index.html#features','Details']]:[]),...customPages.map(p=>[p.file,p.title])];
     const linkMarkup=(h,t)=>{const active=openCustom?.file===h||Object.hasOwn({index:'index.html',about:'about.html',contact:'contact.html',work:'work.html',cart:'cart.html',checkout:'checkout.html'},page)&&({index:'index.html',about:'about.html',contact:'contact.html',work:'work.html',cart:'cart.html',checkout:'checkout.html'}[page]===h);return `<a href="${h}"${active?' class="on" aria-current="page"':''}>${esc(t)}</a>`;};
     const menu=navLinks.map(([href,label])=>`<li>${linkMarkup(href,label)}</li>`).join('');
     const b2bHeaderAction=b2bRefined?(booking!=='contact.html'?'Book a consultation':b2bPlan?(c.cta||'Send an inquiry'):'Request a meeting'):'';
-    const nav=`<nav class="nav-${layout} site-nav site-nav-${navMode}${(b2b||b2bRefined)&&page==='index'?' site-nav-single-cta':''}" aria-label="Main navigation"><div class="wrap"><a class="brand" href="index.html">${brandIcon}<span>${esc(c.brand)}</span></a><ul class="site-menu">${menu}</ul><details class="site-drawer"><summary aria-label="Open navigation"><span aria-hidden="true">☰</span> Menu</summary><ul>${menu}</ul></details>${commerce?'<a class="btn" data-cart-link href="cart.html">Cart (0)</a>':b2bRefined?`<a class="btn" href="${esc(booking)}">${esc(b2bHeaderAction)}</a>`:b2b?`<a class="btn" href="${esc(booking)}">${booking==='contact.html'?'Request a meeting':'Book a meeting'}</a>`:(b2c&&(storefrontLink&&navMode==='wrap'||!storefrontLink&&!b2cContactConfigured))?'':`<a class="btn" href="${storefrontLink?'index.html#shop':'contact.html'}">${storefrontLink?(shop?.nav||'Shop'):b2c?'Contact':'Get started'}</a>`}</div></nav>`;
+    const nav=`<nav class="nav-${layout} site-nav site-nav-${navMode}${navPresentation?' sd-nav-'+navPresentation:''}${(b2b||b2bRefined)&&page==='index'?' site-nav-single-cta':''}" aria-label="Main navigation"><div class="wrap"><a class="brand" href="index.html">${brandIcon}<span>${esc(c.brand)}</span></a><ul class="site-menu">${menu}</ul><details class="site-drawer"><summary aria-label="Open navigation"><span aria-hidden="true">☰</span> Menu</summary><ul>${menu}</ul></details>${commerce?'<a class="btn" data-cart-link href="cart.html">Cart (0)</a>':b2bRefined?`<a class="btn" href="${esc(booking)}">${esc(b2bHeaderAction)}</a>`:b2b?`<a class="btn" href="${esc(booking)}">${booking==='contact.html'?'Request a meeting':'Book a meeting'}</a>`:(b2c&&(storefrontLink&&navMode==='wrap'||!storefrontLink&&!b2cContactConfigured))?'':`<a class="btn" href="${storefrontLink?'index.html#shop':'contact.html'}">${storefrontLink?(shop?.nav||'Shop'):b2c?'Contact':'Get started'}</a>`}</div></nav>`;
     const footerEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.siteFooterEmail||'')?String(c.siteFooterEmail).slice(0,120):'';
     const footLegal=[...legalTargets(c),...shopPolicies];
     const footWhatsApp=String(c.siteWhatsApp||'').trim().replace(/[+() .-]/g,'');
@@ -803,7 +851,8 @@ ${b2b||b2c?'':`<section><div class="wrap"><div class="eyebrow">Team</div><h2>The
       const digitalStage=!showHero?'':photo?`<div class="sd-digital-stage sd-digital-custom-photo">${heroMedia}</div>`:digitalLook==='citrus'
         ?`<div class="sd-digital-stage sd-citrus-sculpture" role="img" aria-label="Decorative orange-toned studio shapes"><span></span><span></span><span></span></div>`
         :`<div class="sd-digital-stage" aria-label="Collection previews">${digitalTiles||'<span class="sd-digital-placeholder" aria-hidden="true"></span>'}</div>`;
-      parts.hero = digitalLook?`<header id="top" class="wrap hero sd-digital-hero${showHero?'':' sd-digital-text-only'}"><div class="sd-digital-copy">${copy}</div>${digitalStage}</header>`:b2bComposition?`<header class="wrap hero sd-b2b-hero${showHero?'':' no-hero-media'}" id="top"><div class="sd-b2b-copy">${copy}</div>${heroMedia}</header>`:heroOverlay?`<header class="wrap hero hero-overlay${poster?' editorial-poster':''}" id="top">${heroMedia}<div class="overlay-copy">${copy}</div></header>`:poster
+      const arrangedVisual=showHero?(digitalLook?digitalStage:heroMedia):'';
+      parts.hero = heroComposition?`<header class="wrap hero sd-arranged-hero sd-hero-${heroComposition}${showHero?'':' no-hero-media'}" id="top"><div class="sd-arranged-copy">${copy}</div>${arrangedVisual}</header>`:digitalLook?`<header id="top" class="wrap hero sd-digital-hero${showHero?'':' sd-digital-text-only'}"><div class="sd-digital-copy">${copy}</div>${digitalStage}</header>`:b2bComposition?`<header class="wrap hero sd-b2b-hero${showHero?'':' no-hero-media'}" id="top"><div class="sd-b2b-copy">${copy}</div>${heroMedia}</header>`:heroOverlay?`<header class="wrap hero hero-overlay${poster?' editorial-poster':''}" id="top">${heroMedia}<div class="overlay-copy">${copy}</div></header>`:poster
         ? `<header class="wrap hero editorial-poster hero-poster-grid${showHero?'':' no-hero-media'}" id="top"><div class="poster-lead">${intro}</div>${heroMedia}<div class="poster-details">${details}${catalogPreview&&!price?catalogPreview:''}</div></header>`
         : v===1
         ? `<header class="wrap hero${showHero?'':' no-hero-media'} hero-editorial" id="top">${heroMedia}<div class="editorial-intro">${copy}</div></header>`
