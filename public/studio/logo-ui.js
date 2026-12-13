@@ -212,6 +212,7 @@
     files.push({ name: `canva/${name}-logo.pptx`, content: Studio.pptx(d) });
     if (mocks.revision === Lg().sig(s) + JSON.stringify(s.overrides || {})) for (const k of ['business-card', 'letterhead', 'envelope']) if (mocks[k]) files.push({ name: `mockups/${name}-${k}.png`, content: new Uint8Array(await (await new Promise((ok) => mocks[k].toBlob(ok, 'image/png'))).arrayBuffer()) });
     files.push({ name: 'README.txt', content: `${s.name} — logo kit (${Lg().describe(s)})\n\nlogo-transparent.svg  editable RGB vector master (live text + vector paths)\nPrint: ask your printer for colour profile and PDF requirements; this kit does not convert to CMYK\nlogo-transparent.png  960 px, real transparency (cut-outs stay transparent)\nlogo-with-background.*  same geometry on ${bg}\npalette.json  exact HEX values of this revision\nbrand-guide.html  visual palette, typography and layouts\nbrand-system.json  machine-readable palette and typography\nlayouts/  horizontal, stacked and compact icon\ncanva/  PPTX for Canva → Import (cut-out letters shown in the background colour there)\nmockups/  stationery renders of this revision (if rendered)\n\nFonts are free Google Fonts.` });
+    files.push({name:'BUYER-GUIDE.html',content:SDBuyerGuide.html({brand:s.name,category:'logo',files:files.map(f=>f.name)})});
     download(`${name}-logo-kit.zip`, zip(files));
   }
 
