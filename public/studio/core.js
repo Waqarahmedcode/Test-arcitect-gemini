@@ -243,11 +243,12 @@
   }
 
   // ---------- text measuring & wrapping ----------
+  const fallbackFamily=(l)=>l.fontFallback==='serif'?'Georgia, serif':l.fontFallback==='monospace'?'monospace':'sans-serif';
   let measureCtx = null;
   function measure(text, l) {
     if (typeof document !== 'undefined') {
       measureCtx = measureCtx || document.createElement('canvas').getContext('2d');
-      measureCtx.font = `${l.italic ? 'italic ' : ''}${l.weight || 400} ${l.size}px "${l.font}"`;
+      measureCtx.font = `${l.italic ? 'italic ' : ''}${l.weight || 400} ${l.size}px "${l.font}"${l.fontFallback?", "+fallbackFamily(l):""}`;
       return measureCtx.measureText(text).width + (l.ls || 0) * Math.max(text.length - 1, 0);
     }
     return text.length * l.size * 0.55 + (l.ls || 0) * text.length;
@@ -349,7 +350,7 @@
         const fill = l.outline && !ov ? 'none' : col;
         const ow = (l.outline || 0) + gap * 2;
         const outline = ow ? ` stroke="${col}" stroke-width="${round(ow)}" stroke-linejoin="round"` : '';
-        return `<text ${attrs} x="${round(tx)}" y="${round(top)}" font-family="'${escXml(l.font)}', sans-serif" font-size="${l.size}" font-weight="${l.weight || 400}"${l.italic ? ' font-style="italic"' : ''}${l.ls ? ` letter-spacing="${l.ls}"` : ''} fill="${fill}"${outline} text-anchor="${anchor}">${lines
+        return `<text ${attrs} x="${round(tx)}" y="${round(top)}" font-family="'${escXml(l.font)}', ${fallbackFamily(l)}" font-size="${l.size}" font-weight="${l.weight || 400}"${l.italic ? ' font-style="italic"' : ''}${l.ls ? ` letter-spacing="${l.ls}"` : ''} fill="${fill}"${outline} text-anchor="${anchor}">${lines
           .map((t, i) => `<tspan x="${round(tx)}" dy="${i ? round(l.size * lh) : 0}">${escXml(t) || ' '}</tspan>`).join('')}</text>`;
       }
       return '';
@@ -419,7 +420,7 @@
       }
     } else if (l.type === 'text') {
       const lh = l.lh || 1.15;
-      ctx.font = `${l.italic ? 'italic ' : ''}${l.weight || 400} ${l.size}px "${l.font}"`;
+      ctx.font = `${l.italic ? 'italic ' : ''}${l.weight || 400} ${l.size}px "${l.font}"${l.fontFallback?", "+fallbackFamily(l):""}`;
       if ('letterSpacing' in ctx) ctx.letterSpacing = `${l.ls || 0}px`;
       ctx.textAlign = l.align === 'center' ? 'center' : l.align === 'right' ? 'right' : 'left';
       ctx.textBaseline = 'alphabetic';

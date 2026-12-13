@@ -47,10 +47,19 @@
     { name: 'Dark · Navy & Brass', letter: '#151d2d', ink: '#fff1d4', symbol: '#e2b779', accent: '#d8c1ff', background: '#151d2d' },
     { name: 'Soft · Ink & Lilac', letter: '#fff9ff', ink: '#392850', symbol: '#614675', accent: '#8b4e60', background: '#fff4fc' },
   ];
+  function validCustomPalette(v) {
+    return v&&['ink','accent','background'].every(k=>typeof v[k]==='string'&&/^#[0-9a-f]{6}$/i.test(v[k]))
+      && contrast(v.ink,v.background)>=4.5;
+  }
   function palette(spec) {
-    const base = PALETTES[S.clamp(+spec.palette || 0, 0, PALETTES.length - 1)], c = spec.colors || {};
-    const pick = (k) => (S.isHex(c[k]) ? c[k] : base[k]);
-    return { name: base.name, letter: pick('letter'), ink: S.isHex(c.letter) ? c.letter : base.ink, symbol: pick('symbol'), accent: pick('accent'), background: pick('background') };
+    let base = PALETTES[S.clamp(+spec.palette || 0, 0, PALETTES.length - 1)];
+    const custom=spec.customPalette, c=spec.colors||{};
+    if(validCustomPalette(custom)){
+      const symbol=contrast(custom.accent,custom.background)>=3?custom.accent:custom.ink;
+      base={name:'Custom palette',ink:custom.ink,accent:custom.accent,background:custom.background,symbol,letter:contrast('#ffffff',symbol)>=contrast('#111111',symbol)?'#ffffff':'#111111'};
+    }
+    const pick=(k)=>(S.isHex(c[k])?c[k]:base[k]);
+    return { name:base.name,letter:pick('letter'),ink:S.isHex(c.letter)?c.letter:base.ink,symbol:pick('symbol'),accent:pick('accent'),background:pick('background') };
   }
 
   // ---------- typography & styles ----------
@@ -99,7 +108,7 @@
   const INTERLOCK_FORMS=[
     {name:'Balanced overlap',spacing:.73,rise:.11,first:1},
     {name:'High step',spacing:.71,rise:.33,first:1},
-    {name:'Tall lead initial',spacing:.77,rise:.14,first:1.26},
+    {name:'Tall lead initial',spacing:.66,rise:.14,first:1.26},
     {name:'Reverse step',spacing:.72,rise:-.29,first:1},
     {name:'Close vertical pair',spacing:.49,rise:.38,first:.93},
     {name:'Open bridge',spacing:.83,rise:.06,first:.89},
@@ -234,8 +243,8 @@
   function buildLetterMark(spec, pal, box) {
     const letters = deriveLetters(spec.name, spec.letters), tf = typeface(spec), st = tf.st, out = [];
     const con = spec.construction || 'enclosed', fid = spec.frame;
-    const tOpts = (color) => ({ font: tf.font, weight: tf.weight, color, ls: (spec.ls ?? st.ls) * 100, name: 'Letters', key: 'letters', role: 'letters' });
-    const n = letterCount(letters), form=+spec.formVariation||0;
+    const tOpts = (color) => ({ font: tf.font, weight: tf.weight, ...(spec.refined?{fontFallback:spec.typography==='serif'?'serif':spec.typography==='mono'?'monospace':'sans-serif'}:{}), color, ls: (spec.ls ?? st.ls) * 100, name: 'Letters', key: 'letters', role: 'letters' });
+    const n=letterCount(letters),form=+spec.formVariation||0,refined=!!spec.refined;
     if (con === 'enclosed' || con === 'negative') {
       const id = FRAMES[fid] && FRAMES[fid].use.includes(con) ? fid : framesFor(con)[0], f = FRAMES[id], k = k240(box);
       out.push(frameLayer(id, box, pal.symbol, spec));
@@ -271,15 +280,20 @@
       }
     } else if (con === 'custom' || con === 'modular') {
       const chars = Array.from(letters.replace(/\s+/g, '')).slice(0, 3), unitW = con === 'custom' ? 4 : 5, unitH = con === 'custom' ? 6 : 5, gapU = con === 'custom' ? 1.6 : 1;
-      const framed = FRAMES[fid] && fid !== 'none', share = (framed ? (FRAMES[fid].kind === 'stroke' ? 0.52 : 0.58) : 0.88)*(form===1?.78:1);
+      const framed = FRAMES[fid] && fid !== 'none', share = (framed ? (FRAMES[fid].kind === 'stroke' ? 0.52 : 0.58) : 0.88)*(form===1?(refined?.90:.78):1);
+      if(refined&&con==='modular'&&form===2){
+        const u=box.w*(chars.length>2?.105:.13), spacing=3.8*u, advance=3.12*u;
+        chars.forEach((ch,i)=>out.push({id:S.lid(),type:'path',key:'glyph-'+i,role:'letters',name:'Letter '+ch+' (modular)',computed:true,d:bitmapGlyphD(ch,.06),vb:[5,5],x:box.x+box.w/2-(4.8*u+spacing*(chars.length-1))/2+i*spacing,y:box.y+box.h/2-(5*u+advance*(chars.length-1))/2+i*advance,w:4.8*u,h:5*u,fill:i%2&&contrast(pal.symbol,pal.background)>=4.5?pal.symbol:pal.ink,glyph:ch}));
+        return out;
+      }
       const totalU = chars.length * unitW + (chars.length - 1) * gapU, unit = Math.min((box.w * share) / totalU, (box.h * share * 0.85) / unitH);
       let x = box.x + (box.w - totalU * unit) / 2;
-      const y = box.y + (box.h - unitH * unit) / 2 + (form===1?box.h*.083:0);
+      const y = box.y + (box.h - unitH * unit) / 2 + (!refined&&form===1?box.h*.083:0);
       if (FRAMES[fid] && fid !== 'none') out.push(frameLayer(fid, box, pal.symbol, spec, { fill: FRAMES[fid].kind === 'filled' ? mix(pal.symbol, pal.background, 0.75) : null }));
       chars.forEach((ch, i) => {
         const col = i === chars.length - 1 && chars.length > 1 ? pal.symbol : pal.ink;
-        if (con === 'custom') out.push({ id: S.lid(), type: 'path', key: `glyph-${i}`, role: 'letters', computed: true, name: `Letter ${ch} (custom)`, d: strokeGlyphD(ch), vb: [4, 6], x, y, w: unitW * unit, h: unitH * unit, fill: null, stroke: col, sw: unit * 0.9 * st.weightK, cap: st.weightK > 1 ? 'square' : 'round', join: 'round', glyph: ch });
-        else out.push({ id: S.lid(), type: 'path', key: `glyph-${i}`, role: 'letters', computed: true, name: `Letter ${ch} (modular)`, d: bitmapGlyphD(ch), vb: [5, 5], x, y, w: unitW * unit, h: unitH * unit, fill: col, glyph: ch });
+        if (con === 'custom') out.push({ id: S.lid(), type: 'path', key: `glyph-${i}`, role: 'letters', computed: true, name: `Letter ${ch} (custom)`, d: strokeGlyphD(ch), vb: [4, 6], x, y:y+(refined&&form===1?(i%2?.12:-.12)*box.h:0), w: unitW * unit, h: unitH * unit, fill: null, stroke: col, sw: unit * (refined?.77:.9) * st.weightK, cap: st.weightK > 1 ? 'square' : 'round', join: 'round', glyph: ch });
+        else out.push({ id: S.lid(), type: 'path', key: `glyph-${i}`, role: 'letters', computed: true, name: `Letter ${ch} (modular)`, d: bitmapGlyphD(ch,refined?.055:.12), vb: [5, 5], x, y:y+(refined&&form===1?(i%2?.07:-.07)*box.h:0), w: unitW * unit, h: unitH * unit, fill: col, glyph: ch });
         x += (unitW + gapU) * unit;
       });
     } else if (con === 'interlock') {
@@ -294,10 +308,10 @@
         });
       }else{
         const f=INTERLOCK_FORMS[form%INTERLOCK_FORMS.length], surface=framed&&FRAMES[fid].kind==='filled'?mix(pal.symbol,pal.background,.91):pal.background;
-        if(framed)out.push(frameLayer(fid,box,pal.symbol,spec,{fill:surface===pal.background?null:surface}));
+        if(framed){const frame=frameLayer(fid,box,pal.symbol,spec,{fill:surface===pal.background?null:surface});if(refined&&fid==='ring')frame.sw*=.58;out.push(frame);}
         const strong=[pal.ink,pal.symbol,pal.accent,'#ffffff','#111111'].find(c=>contrast(c,surface)>=4.5)||pal.ink;
         const second=[pal.symbol,pal.accent,pal.ink].find(c=>c!==strong&&contrast(c,surface)>=4.5)||strong;
-        const styleScale=spec.style==='Vintage'?.88:spec.style==='Premium'?.93:1;
+        const styleScale=spec.style==='Vintage'?(refined?.95:.88):spec.style==='Premium'?.93:1;
         let size=box.h*(framed?.48:.59)*styleScale*(chars.length>2?.86:1);
         const scaleAt=(i)=>i===0?f.first:1;
         const make=(base)=>{
@@ -312,7 +326,7 @@
           const l=lettersLayer(ch,box.x+box.w/2+model.centres[i],box.y+box.h*.50+size*yShift,size*scaleAt(i),size*1.3,{...tOpts(i%2?second:strong),key:`letter-${i}`,name:`Letter ${ch}`,ls:0});
           if(i>0)Object.assign(l,{cut:[`letter-${i-1}`],cutGap:Math.max(2.5,size*(spec.style==='Vintage'?.018:.025)),cutOnly:false});out.push(l);
         });
-        if(spec.style==='Vintage'&&framed&&fid!=='none'){
+        if(spec.style==='Vintage'&&framed&&fid!=='none'&&!refined){
           const y=box.y+box.h*.78,w=box.w*.095,x=box.x+box.w/2;
           out.push(L.line(x-w,y,x+w,y,second,Math.max(2.8,box.w*.009),{key:'heritage-rule',role:'accent',name:'Heritage rule'}));
         }
@@ -383,13 +397,28 @@
   function nameLayer(spec, pal, x, y, w, h, align = 'center') {
     const tf = typeface(spec), st = tf.st, caps = spec.type !== 'wordmark' || (spec.treatment || 'clean') === 'clean';
     const text = spec.name || 'Brand';
-    const l = L.text(caps && spec.style !== 'Editorial' ? text : text, x, y, w, h, { font: tf.font, weight: tf.weight, size: h * 0.82, color: pal.ink, align, lh: 1, ls: h * (spec.ls ?? st.ls) * (caps ? 1.4 : 1), name: 'Business name', key: 'name', role: 'name' });
+    const l = L.text(caps && spec.style !== 'Editorial' ? text : text, x, y, w, h, { font: tf.font, weight: tf.weight, ...(spec.refined?{fontFallback:spec.typography==='serif'?'serif':spec.typography==='mono'?'monospace':'sans-serif'}:{}), size: h * 0.82, color: pal.ink, align, lh: 1, ls: h * (spec.ls ?? st.ls) * (caps ? 1.4 : 1), name: 'Business name', key: 'name', role: 'name' });
     return S.fit(l, 10);
   }
 
   function buildWordmark(spec, pal) {
     const W = 1400, H = 420, out = [], t = spec.treatment || 'clean';
     const nl = nameLayer(spec, pal, 80, 120, W - 160, 180);
+    if(spec.refined&&['clean','double-rule','end-mark'].includes(t)){
+      const cropW=1200,H=420, align=t==='end-mark'?'left':'center', margin=t==='end-mark'?105:90;
+      const main=nameLayer(spec,pal,margin,t==='double-rule'?125:120,cropW-2*margin,156,align);
+      main.ls=main.size*(spec.style==='Vintage'?.015:spec.style==='Premium'?.055:.018);
+      S.fit(main,10);const g=textInk(main),ink=contrast(pal.accent,pal.background)>=3?pal.accent:pal.ink,mid=cropW/2;
+      out.push(main);
+      if(t==='double-rule'){
+        const width=Math.min(270,Math.max(85,g.w*.45));
+        out.push(L.rect(mid-width/2,g.y-28,width,5,ink,{key:'masthead-rule',role:'accent',name:'Masthead rule'}));
+        out.push(L.rect(mid-18,g.base+28,36,5,ink,{key:'base-rule',role:'accent',name:'Closing rule'}));
+      }else if(t==='end-mark'){
+        out.push(L.rect(margin-29,g.y-7,4,g.h+14,ink,{key:'signature-line',role:'accent',name:'Editorial margin'}));
+      }
+      return {w:cropW,h:H,layers:out};
+    }
     if (t === 'split') {
       const name = String(spec.name || ''), half = Math.ceil(Array.from(name).length / 2);
       nl.text = name.slice(0, half); nl.align = 'right'; nl.w = (W - 160) / 2; nl.name = 'Name (part 1)';
@@ -587,10 +616,12 @@
   }
 
   // ---------- concepts & batches ----------
-  const sig = (s) => [s.type, s.construction, s.frame, s.style, s.typography, s.palette, s.treatment || '', s.symbol || '', s.directionForm || '', s.formVariation ?? '', s.edges||'original'].join('|');
+  const sig = (s) => [s.type, s.construction, s.frame, s.style, s.typography, s.palette, s.treatment || '', s.symbol || '', s.directionForm || '', s.formVariation ?? '',s.edges||'original',s.refined?'refined':'',validCustomPalette(s.customPalette)?Object.values(s.customPalette).join(','):''].join('|');
   function candidates(input) {
     const g = guidance(input), base = { name: input.name, letters: input.letters, industry: input.industry, keywords: input.keywords, edges: input.edges || 'original', seed: input.seed || 0 };
     const type = input.type || 'lettermark', out = [];
+    if(input.refined)base.refined=true;
+    if(validCustomPalette(input.customPalette))base.customPalette={...input.customPalette};
     const chosenStyle=STYLE_NAMES.includes(input.style)?input.style:null, styles = chosenStyle?[chosenStyle]:[g.style,...STYLE_NAMES.filter(s=>s!==g.style)];
     const validTypos=['sans','serif','mono'], chosenTypo=validTypos.includes(input.typography)?input.typography:null, styleDefault=['Premium','Vintage','Editorial'].includes(chosenStyle)?'serif':g.typography;
     const typos = chosenTypo?[chosenTypo]:[styleDefault,...validTypos.filter(t=>t!==styleDefault)];
@@ -607,7 +638,7 @@
         const preferred=chosenStyle==='Vintage'?['ring','pill-badge','circle','shield','folded']:chosenStyle==='Premium'?['none','ring','corner-bracket','arch']:chosenStyle==='Editorial'?['none','corner-bracket','bars','interwoven','offset-frame']:chosenStyle==='Geometric'?['hexagon','modular-blocks','bars']:['none'];
         frames=[...preferred.filter(f=>frames.includes(f)),...frames.filter(f=>!preferred.includes(f))];
         if (input.frame && frames.includes(input.frame)) frames = [input.frame, ...frames.filter((f) => f !== input.frame)];
-        const formCount=c==='interlock'?6:c==='letter-icon'?3:['integrated','custom','modular'].includes(c)?2:1;
+        const formCount=c==='interlock'?6:c==='letter-icon'||(input.refined&&c==='modular')?3:['integrated','custom','modular'].includes(c)?2:1;
         frames.forEach((f,fi)=>styles.forEach((st,si)=>Array.from({length:formCount},(_,form)=>form).forEach(form=>out.push({...base,type,construction:c,frame:f,style:st,typography:typos[(fi+(si?si:0))%typos.length],palette:pals[(fi+si)%pals.length],...(formCount>1?{formVariation:form}:{}),score:fi+si*2+form*(c==='interlock'?.42:1.8)}))));
       }
     } else if (type === 'wordmark') {
@@ -626,12 +657,38 @@
   // Three concepts that differ in construction/silhouette, typography and composition;
   // `exclude` holds signatures already shown, so regenerating gives new ones.
   function concepts(input, exclude = [], n = 3) {
-    const seen = new Set(exclude), picked = [], all = candidates(input);
+    const seen=new Set(exclude),picked=[],raw=candidates(input);
+    let all=raw;
+    if(input.refined){
+      const preferred=(x)=>{
+        if(x.construction==='interlock')return ['none','ring'].includes(x.frame)?0:5;
+        if(x.construction==='modular'||x.construction==='custom')return x.frame==='none'?0:5;
+        if(x.construction==='enclosed'||x.construction==='negative')return ['shield','arch','circle','keystone','negative-space','pill-badge'].includes(x.frame)?0:5;
+        if(x.type==='wordmark')return ['clean','double-rule','end-mark'].includes(x.treatment)?0:5;
+        return 0;
+      };
+      const refineScore=x=>{
+        if(x.construction==='interlock'){
+          const forms=[0,2,4,1,3,5], initial=x.style==='Vintage'?'ring':'none';
+          return (x.frame===initial?0:1.8)+forms.indexOf(x.formVariation)*.42+(x.score||0)*.10;
+        }
+        if(x.construction==='modular'||x.construction==='custom')return (x.frame==='none'?0:3)+Math.max(0,x.formVariation||0)*.55+(x.score||0)*.13;
+        return x.score||0;
+      };
+      all=[...raw].sort((a,b)=>preferred(a)-preferred(b)||refineScore(a)-refineScore(b));
+    }
     const shape = s => [s.construction,s.frame,s.formVariation??'',s.treatment,s.symbol].join('|');
     const keep=c=>{picked.push(c);seen.add(sig(c));};
     // Without a locked construction, prioritize distinct structures. When locked, vary real geometry instead of silently dropping the lock.
     const byFamily=s=>s.construction || s.treatment || s.frame || s.symbol;
     const lead=[...new Set(all.map(byFamily))];
+    if(input.refined&&input.construction==='interlock'){
+      const primary=input.style==='Vintage'?'ring':'none';
+      for(const [form,frame] of [[0,primary],[2,'none'],[4,'none']]){
+        if(picked.length>=n)break;
+        const c=all.find(x=>x.formVariation===form&&x.frame===frame&&!seen.has(sig(x)));if(c)keep(c);
+      }
+    }
     if(!input.construction){
       for(const k of lead){if(picked.length>=n)break;const c=all.find(x=>byFamily(x)===k&&!seen.has(sig(x))&&picked.every(p=>shape(p)!==shape(x)));if(c)keep(c);}
     }
@@ -677,7 +734,7 @@
     const f = INTEGRATED[spec.frame] || FRAMES[spec.frame]?.name;
     if (f && spec.frame !== 'none') parts.push(f);
     if(spec.construction==='interlock'&&Number.isInteger(spec.formVariation))parts.push(INTERLOCK_FORMS[spec.formVariation % INTERLOCK_FORMS.length].name);
-    parts.push(spec.style, { sans: 'Sans-serif', serif: 'Serif', mono: 'Monospace' }[spec.typography] || 'Sans-serif', PALETTES[+spec.palette || 0].name);
+    parts.push(spec.style, { sans: 'Sans-serif', serif: 'Serif', mono: 'Monospace' }[spec.typography] || 'Sans-serif', palette(spec).name);
     return parts.filter(Boolean).join(' · ');
   }
   function paletteJson(spec, doc) {
@@ -691,5 +748,5 @@
   }
 
   S.logo = { SIZE, PALETTES, STYLES, STYLE_NAMES, FRAMES, REFERENCE_FRAMES, TYPES, CONSTRUCTIONS, INTEGRATED, WORDMARK, SYMBOLS, STROKE, BITMAP,
-    deriveLetters, letterCount, palette, guidance, constructionsFor, typesFor, framesFor, build, baseDoc, diff, change, absorb, variants, checks, concepts, batch, candidates, customDirections, describe, sig, paletteJson, bboxOf };
+    deriveLetters, letterCount, palette, validCustomPalette, guidance, constructionsFor, typesFor, framesFor, build, baseDoc, diff, change, absorb, variants, checks, concepts, batch, candidates, customDirections, describe, sig, paletteJson, bboxOf };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -13,7 +13,7 @@
     return state.logo;
   }
   const sel = () => ls().concepts[ls().selected];
-  const setSel = (spec, pushUndo = true) => { if (pushUndo && sel()) { undo.push(JSON.stringify(sel())); if (undo.length > 50) undo.shift(); } ls().concepts[ls().selected] = spec; mocks = {}; save(); };
+  const setSel = (spec, pushUndo = true, restore=null) => { if (pushUndo && sel()) { undo.push({spec:JSON.stringify(sel()),restore}); if (undo.length > 50) undo.shift(); } ls().concepts[ls().selected] = spec; mocks = {}; save(); };
   const docOf = (spec) => Lg().build(spec);
 
   // ---------- previews ----------
@@ -36,7 +36,45 @@
     /<option value="monogram"/,Lg().typesFor(inp).includes('monogram')?'<option value="monogram"':'<option disabled value="monogram"');
   const constructionOptions=(inp)=>options(inp.construction,[['','Automatic'],...Lg().constructionsFor(inp).map(c=>[c,Lg().CONSTRUCTIONS[c]])]);
   const lettersUsed=(inp)=>'Initials: '+esc(Lg().deriveLetters(inp.name,inp.letters))+(Lg().typesFor(inp).includes('monogram')?'':' · Enter two or three initials to use interlocking monograms.');
-  const paletteSwatches=(inp)=>inp.palette===''||inp.palette==null?'': ['background','ink','symbol','accent'].map(k=>'<i style="background:'+Lg().palette(inp)[k]+'"></i>').join('');
+  const paletteSwatches=(p)=>['background','ink','accent'].map(k=>'<i style="background:'+p[k]+'"></i>').join('');
+  const paletteName=(spec)=>Lg().palette(spec).name;
+  const currentPaletteText=()=>sel()?'Concept '+(ls().selected+1)+' · '+esc(paletteName(sel())):'Choose a palette for the next three concepts.';
+  const paletteButtons=(inp)=>Lg().PALETTES.map((p,i)=>`<button type="button" class="lg-palette-choice" data-lg="choosePreset" data-value="${i}" aria-pressed="${String(inp.palette)===String(i)&&!inp.customPalette}"><span class="lg-palette-bars" aria-hidden="true">${paletteSwatches(p)}</span><span>${esc(p.name)}</span></button>`).join('');
+  const customDefaults=()=>{const p=sel()?Lg().palette(sel()):Lg().palette(ls().input);return {ink:p.ink,accent:p.accent,background:p.background};};
+  const rerenderFocus=(selector,options={})=>{
+    const x=window.scrollX,y=window.scrollY,r=$('.lg-palette-picker'),scroll=r?.scrollLeft||0;
+    const opened=$('#lgCustomPalette')?.open;
+    render();
+    if(opened&&$('#lgCustomPalette'))$('#lgCustomPalette').open=true;
+    if($('.lg-palette-picker'))$('.lg-palette-picker').scrollLeft=scroll;
+    window.scrollTo({left:x,top:y,behavior:'instant'});
+    if(selector)$(selector)?.focus({preventScroll:true});
+    if(options.message)toast(options.message);
+  };
+  function applyStartingPalette(value,custom,focus){
+    const inp=ls().input, restore={palette:inp.palette,customPalette:inp.customPalette?{...inp.customPalette}:undefined};
+    if(custom&&!Lg().validCustomPalette(custom))return false;
+    if(value===''){
+      inp.palette='';delete inp.customPalette;save();rerenderFocus(focus);return true;
+    }
+    const prior=sel(), choice=custom?Number.isInteger(+prior?.palette)&&Lg().PALETTES[+prior.palette]?+prior.palette:0:+value;
+    if(!Lg().PALETTES[choice])return false;
+    inp.palette=custom?'custom':String(choice);
+    if(custom)inp.customPalette={...custom};else delete inp.customPalette;
+    if(prior)setSel(Lg().change(prior,{palette:choice,colors:{},customPalette:custom?{...custom}:undefined}),true,restore);
+    else save();
+    rerenderFocus(focus,{message:prior?'Palette applied to concept '+(ls().selected+1)+'. Undo is available.':null});
+    return true;
+  }
+  function paletteSetup(inp){
+    const custom=inp.customPalette||customDefaults(), names={ink:'Ink',accent:'Accent',background:'Background'};
+    return `<div class="lg-palette-area"><div class="row between"><label class="field"><span>Palette preset</span><select data-lg-input="palette">${options(inp.palette,[['','Automatic'],...Lg().PALETTES.map((p,i)=>[i,p.name]),...(inp.customPalette?[['custom','Custom palette']]:[])])}</select></label><p class="small" id="lgPaletteApplied" aria-live="polite">${currentPaletteText()}</p></div>
+    <div class="lg-palette-picker" role="group" aria-label="Palette samples">${paletteButtons(inp)}</div>
+    <p class="small lg-palette-help">Swipe for more presets. A choice recolors the selected concept now and sets the palette for your next set. Other concepts are unchanged.</p>
+    <details id="lgCustomPalette"><summary>Custom palette</summary><div class="lg-custom-colors">${Object.keys(names).map(k=>`<label class="field"><span>${names[k]} hex</span><input type="text" data-lg-custom="${k}" maxlength="7" autocomplete="off" spellcheck="false" value="${esc(custom[k])}"></label>`).join('')}</div><div class="row"><span id="lgCustomPreview" aria-hidden="true" class="lg-palette-bars">${paletteSwatches(custom)}</span><button type="button" data-lg="applyCustomPalette">Apply custom palette</button></div><p class="small" id="lgCustomMsg" role="status">Use three six-digit hex colors, e.g. #173b34. Ink and background must have 4.5:1 contrast.</p></details>
+    </div>`;
+  }
+
   function refreshStart(inp,changed) {
     const t=$('[data-lg-input="type"]'),c=$('[data-lg-input="construction"]');
     if(!t||!c)return;
@@ -48,13 +86,12 @@
       $('#lgLettersUsed').innerHTML=lettersUsed(inp);
       $('[data-lg-input="letters"]').placeholder=Lg().deriveLetters(inp.name);
     }
-    if(changed==='palette')$('#lgStartSwatches').innerHTML=paletteSwatches(inp);
   }
   function view() {
     const L0 = ls(), inp = L0.input;
     const s = sel(), d = s && docOf(s);
     const step = (n, t, on) => `<span class="lg-step ${on ? 'on' : ''}"><b>${n}</b> ${t}</span>`;
-    let html = head('Logo Studio', 'Set a direction, compare six editable vector concepts, then refine or export your logo.') +
+    let html = head('Logo Studio', 'Set a direction, compare three editable vector concepts, then refine or export your logo.') +
       `<div class="lg-steps" aria-label="Progress">${step(1, 'Enter name', true)}${step(2, 'Choose design', L0.concepts.length)}${step(3, 'Edit & export', !!s)}</div>
       <section class="card stack" aria-labelledby="lg1"><h2 id="lg1">1 · Enter name</h2>
         <div class="grid two"><label class="field"><span>Business name (kept exactly as typed)</span><input data-lg-input="name" value="${esc(inp.name)}" autocomplete="organization"></label>
@@ -67,11 +104,10 @@
         <label class="field"><span>Construction</span><select data-lg-input="construction" aria-describedby="lgLettersUsed" ${Lg().constructionsFor(inp).length?'':'disabled'}>${constructionOptions(inp)}</select></label>
         <label class="field"><span>Style</span><select data-lg-input="style">${options(inp.style,[['','Automatic'],...Lg().STYLE_NAMES.map(n=>[n,n==='Vintage'?'Vintage / Retro':n])])}</select></label>
         <label class="field"><span>Typography</span><select data-lg-input="typography">${options(inp.typography,[['','Automatic'],['serif','Serif'],['sans','Sans-serif'],['mono','Monospace']])}</select></label>
-        <label class="field"><span>Palette</span><select data-lg-input="palette">${options(inp.palette,[['','Automatic'],...Lg().PALETTES.map((p,i)=>[i,p.name])])}</select><span class="lg-start-swatches" id="lgStartSwatches" aria-hidden="true">${paletteSwatches(inp)}</span></label>
         <label class="field"><span>Shape edges</span><select data-lg-input="edges">${options(inp.edges||'original',[['original','Original'],['rounded','Rounded'],['sharp','Sharp'],['beveled','Beveled']])}</select></label>
-        </div><p class="small" id="lgLettersUsed">${lettersUsed(inp)}</p></fieldset>
-        <div class="row"><button class="primary" data-lg="generate">✦ Generate 6 concepts</button><button type="button" data-lg="customAI">AI: New logo directions</button><button type="button" data-lg="newBrief">New logo brief</button>${L0.concepts.length ? `<button data-lg="more">↻ New concepts (keeps these)</button>` : ''}</div></section>`;
-    html += '<details class="card"><summary>Logo design references and print guidance</summary><p class="small">Reference only. A wordmark uses the full name; a lettermark uses initials. Test one-colour and small sizes before selling.</p><p><a href="https://www.canva.com/logos/logo-inspiration/" target="_blank" rel="noopener noreferrer">Canva wordmark and lettermark examples ↗</a> · <a href="https://www.adobe.com/express/learn/blog/how-to-design-a-logo" target="_blank" rel="noopener noreferrer">Adobe vector logo guidance ↗</a></p><p class="small">Download the editable RGB vector master and a transparent preview. CMYK print conversion and proofing are separate.</p></details>';
+        </div><p class="small" id="lgLettersUsed">${lettersUsed(inp)}</p>${paletteSetup(inp)}</fieldset>
+        <div class="row"><button class="primary" data-lg="generate">✦ Generate 3 concepts</button><button type="button" data-lg="customAI">AI: New logo directions</button><button type="button" data-lg="newBrief">New logo brief</button>${L0.concepts.length ? `<button data-lg="more">↻ New concepts (keeps these)</button>` : ''}</div></section>`;
+    html += '<details class="card"><summary>Logo design references and print guidance</summary><p class="small">Reference only. A wordmark uses the full name; a lettermark uses initials. Test one-colour and small sizes before selling.</p><p><a href="https://www.canva.com/logos/logo-inspiration/" target="_blank" rel="noopener noreferrer">Canva wordmark and lettermark examples ↗</a></p><p class="small">Download the editable RGB vector master and a transparent preview. CMYK print conversion and proofing are separate.</p></details>';
     if (L0.concepts.length) html += step2(L0);
     if (s) html += step3(s, d);
     return html;
@@ -88,7 +124,7 @@
       ${frames.length ? `<label class="field"><span>Frame / base shape</span><select data-lg-select="frame">${frames.map((f) => `<option value="${f}" ${f === s.frame ? 'selected' : ''}>${esc(Lg().INTEGRATED[f] || Lg().FRAMES[f]?.name || 'No frame')}</option>`).join('')}</select></label>` : ''}
       <div class="field"><span>Style</span><div class="row">${Lg().STYLE_NAMES.map((n) => chip('style', n, s.style, n)).join('')}</div></div>
       <div class="field"><span>Typography</span><div class="row">${[['serif', 'Serif'], ['sans', 'Sans-serif'], ['mono', 'Monospace']].map(([k, v]) => chip('typography', k, s.typography || 'sans', v)).join('')}</div></div>
-      <div class="field"><span>Palette (one click recolours everything)</span><div class="row">${Lg().PALETTES.map((p, i) => `<button type="button" class="lg-swatch" data-lg-set="palette" data-value="${i}" aria-pressed="${+s.palette === i}" title="${esc(p.name)}" aria-label="Palette ${esc(p.name)}"><i style="background:${p.symbol}"></i><i style="background:${p.accent}"></i><i style="background:${p.background}"></i></button>`).join('')}</div></div>
+      <div class="field"><span>Palette (one click recolours everything)</span><div class="row">${Lg().PALETTES.map((p, i) => `<button type="button" class="lg-swatch" data-lg-set="palette" data-value="${i}" aria-pressed="${!s.customPalette&&+s.palette===i}" title="${esc(p.name)}" aria-label="Palette ${esc(p.name)}"><i style="background:${p.symbol}"></i><i style="background:${p.accent}"></i><i style="background:${p.background}"></i></button>`).join('')}</div></div>
       <div class="field"><span>Shape edges</span><div class="row">${[['original', 'Original'], ['rounded', 'Rounded'], ['sharp', 'Sharp'], ['beveled', 'Beveled']].map(([k, v]) => chip('edges', k, s.edges || 'original', v)).join('')}</div></div>
     </div>`;
   }
@@ -96,8 +132,8 @@
   function step2(L0) {
     return `<section class="card stack" aria-labelledby="lg2"><div class="row between"><h2 id="lg2">2 · Choose design</h2><span class="small">Compare editable constructions, silhouettes and typefaces from the same input.</span></div>
       <div class="lg-concepts">${L0.concepts.map((c, i) => { const d = docOf(c), cs = Lg().checks(c, d);
-        return `<article class="lg-concept ${i === L0.selected ? 'on' : ''}"><button type="button" class="lg-pick" data-lg="select" data-index="${i}" aria-pressed="${i === L0.selected}" aria-label="Select concept ${i + 1}"><div class="lg-canvas">${svgImg({...d,bg:Lg().palette(c).background})}</div></button>
-        <p class="small"><b>Concept ${i + 1}</b> — ${esc(c.directionName||Lg().describe(c))}</p>${checkSummary(cs)}<div class="row"><button data-lg="select" data-index="${i}">Select</button><button class="primary" data-lg="edit" data-index="${i}">✎ Open in editor</button></div></article>`; }).join('')}</div>
+        return `<article class="lg-concept ${i === L0.selected ? 'on' : ''}"><button type="button" class="lg-pick" data-lg="select" data-index="${i}" aria-pressed="${i === L0.selected}" aria-label="Select concept ${i + 1}" title="${i===L0.selected?'Current concept':'Select this concept'}"><div class="lg-canvas" style="background:${Lg().palette(c).background};aspect-ratio:${d.w}/${d.h}">${svgImg({...d,bg:Lg().palette(c).background})}</div></button>
+        <p class="small"><b>Concept ${i + 1}</b>${i===L0.selected?' · Selected':''} — ${esc(c.directionName||Lg().describe(c))}</p>${checkSummary(cs)}<div class="row"><button data-lg="select" data-index="${i}">Select</button><button class="primary" data-lg="edit" data-index="${i}">✎ Open in editor</button></div></article>`; }).join('')}</div>
       ${sel() ? controls(sel()) : ''}
       ${L0.history.length ? `<details><summary>Earlier concepts (${L0.history.length} set${L0.history.length > 1 ? 's' : ''}, edits kept)</summary><div class="lg-history">${L0.history.map((set, hi) => `<div class="row">${set.map((c, ci) => `<button class="lg-mini" data-lg="restore" data-h="${hi}" data-c="${ci}" title="${esc(Lg().describe(c))}">${svgImg(docOf(c))}</button>`).join('')}</div>`).join('')}</div></details>` : ''}
       <details class="lg-adv"><summary>Advanced: batch run &amp; all 15 constructions</summary>
@@ -243,18 +279,40 @@
   }
 
   // ---------- actions ----------
-  const CONCEPT_COUNT = 6;
-  let lastLogoForms=[],logoBriefRound=0;
+  const CONCEPT_COUNT = 3;
+  let lastLogoForms=[],logoBriefRound=0,activeLogoBrief=null;
+  const EDITORIAL_DIRECTIONS={
+    mark:[
+      ['Shared counter','Interlock letters around one deliberate negative-space opening; no enclosing border.'],
+      ['Lead and inset','Give the first initial more height and tuck the second into its open side; preserve clear letter order.'],
+      ['Stacked signature','Offset the initials vertically on one common axis. Test the pair as a compact icon at 32px.'],
+      ['Heritage seal','Use a single restrained frame around compact initials; keep a visible margin between letter and frame.'],
+    ],
+    wordmark:[
+      ['Quiet signature','Use one uninterrupted line of lettering with optical spacing. No emblem or ornamental stroke.'],
+      ['Editorial masthead','Center the wordmark and give it one short rule above and a small closing rule below.'],
+      ['Flush-left column','Align the name at the left edge, with a thin vertical margin rule and open space on the right.'],
+      ['Contrast in weight','Keep the exact name on one baseline and use different weights to separate its natural word groups.'],
+    ],
+  };
+  function logoDirectionBrief(inp,active,index){
+    const p=Lg().palette(inp.palette==null||inp.palette===''?active||inp:inp),style=inp.style||active?.style||'Automatic',construction=inp.construction||active?.construction||'Automatic',type=inp.type;
+    const pool=type==='wordmark'?EDITORIAL_DIRECTIONS.wordmark:EDITORIAL_DIRECTIONS.mark;
+    const [title,structure]=pool[index%pool.length];
+    return ('Brand: '+inp.name+'\nLogo type: '+(Lg().TYPES[type]||type)+' · Initials: '+Lg().deriveLetters(inp.name,inp.letters)+'\nStyle: '+style+' · Construction: '+(Lg().CONSTRUCTIONS[construction]||construction)+'\nPalette: '+p.name+' (ink '+p.ink+', accent '+p.accent+', background '+p.background+').\nDirection — '+title+': '+structure+'\nKeep the lettering editable and readable at small sizes.').slice(0,550);
+  }
   function newLogoBrief(){
-    const inp=ls().input, options=['a precise editorial composition built around the lettering','a geometric silhouette with an open contour','a distinct high-contrast typographic treatment without effects','a restrained heritage-inspired mark with an asymmetrical accent'];
-    const direction=options[(logoBriefRound++)%options.length];
-    dialog('Logo design brief',`<div class="stack"><p class="small">Copy this brief without an API call.</p><textarea rows="6" id="customLogoBrief" aria-label="Logo design brief">${esc('Create an original '+inp.type+' for '+inp.name+'. Use '+direction+'. Keep the brand spelling exact. Make lettering and vector shapes separately editable. Check the one-colour version, small sizes and transparent background. Do not use third-party marks or stock icons.')}</textarea><div class="row"><button type="button" data-lg="newBrief">New direction</button><button type="button" data-lg="copyBrief">Copy</button></div></div>`);
+    const inp=ls().input,selected=sel(),brief=logoDirectionBrief(inp,selected?.type===inp.type?selected:null,logoBriefRound++);
+    dialog('Logo design brief',`<div class="stack"><p class="small">Original local directions. Nothing is sent to a provider.</p><textarea rows="7" id="customLogoBrief" aria-label="Logo design brief">${esc(brief)}</textarea><div class="row"><button type="button" data-lg="newBrief">Refresh direction</button><button type="button" data-lg="copyBrief">Copy</button></div></div>`);
   }
   async function customLogo(){
-    const L0=ls(),inp=structuredClone(L0.input),type=inp.type;
+    const L0=ls(),inp=structuredClone(L0.input),type=inp.type,selected=sel();
+    const active=selected?.type===type?selected:null;
+    activeLogoBrief={inp,active,index:logoBriefRound++};
+    const brief=logoDirectionBrief(inp,active,activeLogoBrief.index);
     if(!inp.name?.trim()){toast('Enter a business name first');return;}
     if(!['wordmark','lettermark','monogram','combination'].includes(type)){toast('AI directions currently support wordmark, lettermark, monogram and combination.');return;}
-    dialog('AI: New logo directions',`<div class="stack"><p class="small">One optional text request. The studio builds three editable vector concepts, not PNG artwork.</p><label class="field"><span>Optional direction notes</span><textarea rows="3" maxlength="550" id="logoAINotes"></textarea></label><p role="status" id="logoAIMsg">Checking saved text models. Nothing is generated yet.</p><div class="row" id="logoAIProviders"></div></div>`);
+    dialog('AI: New logo directions',`<div class="stack"><p class="small">One optional text request. The studio builds three editable vector concepts, not PNG artwork.</p><label class="field"><span>Optional direction notes</span><textarea rows="6" maxlength="550" id="logoAINotes">${esc(brief)}</textarea></label><div class="row"><button type="button" data-lg="refreshLogoDirection">Refresh direction</button><span class="small">Free. Replaces this draft only. Generating is a separate action below.</span></div><p role="status" id="logoAIMsg">Checking saved text models. Nothing is generated yet.</p><div class="row" id="logoAIProviders"></div></div>`);
     const box=$('#logoAIProviders'),note=$('#logoAIMsg');
     try{
       const j=await fetch('/api/ai/image',{cache:'no-store'}).then(r=>r.json());
@@ -275,7 +333,7 @@
             L0.history=[L0.concepts,...(L0.history||[])].filter(x=>x.length).slice(0,8);
             L0.concepts=results;L0.selected=0;lastLogoForms=results.map(x=>x.directionForm);
             editing=false;mocks={};undo=[];save();$('#dialog').close();render();
-          }catch(e){note.textContent=e.message+' Your current designs are unchanged. Generate 6 concepts does not use the API.';}finally{btns.forEach(k=>k.disabled=false);}
+          }catch(e){note.textContent=e.message+' Your current designs are unchanged. Generate 3 concepts does not use the API.';}finally{btns.forEach(k=>k.disabled=false);}
         };
         box.append(b);
       }
@@ -285,7 +343,7 @@
     const L0 = ls();
     if(!L0.input.name?.trim()){toast('Enter a business name first');return;}
     if (more && L0.concepts.length) { L0.history.unshift(L0.concepts.map((c) => JSON.parse(JSON.stringify(c)))); L0.history = L0.history.slice(0, 8); }
-    const next = Lg().concepts({ ...L0.input, seed: (L0.history.length || 0) }, more ? L0.shown : [], CONCEPT_COUNT);
+    const next = Lg().concepts({ ...L0.input, refined:true, seed: (L0.history.length || 0) }, more ? L0.shown : [], CONCEPT_COUNT);
     if (!next.length) { toast('No more distinct concepts for this input — try another type or construction'); return; }
     L0.concepts = next; L0.selected = 0; L0.shown = [...new Set([...(L0.shown || []), ...next.map(Lg().sig)])];
     undo = []; mocks = {}; editing = false; save(); render();
@@ -326,8 +384,14 @@
 
   document.addEventListener('input', (e) => {
     const t = e.target;
+    if(t.dataset.lgCustom){
+      const draft=Object.fromEntries(Array.from(document.querySelectorAll('[data-lg-custom]'),f=>[f.dataset.lgCustom,f.value.trim()]));
+      if(Object.values(draft).every(v=>/^#[0-9a-f]{6}$/i.test(v)))$('#lgCustomPreview').innerHTML=paletteSwatches(draft);
+      $('#lgCustomMsg').textContent='Custom colors are only applied when you select Apply custom palette.';
+    }
     if (t.dataset.lgInput) {
       const L0 = ls(), k=t.dataset.lgInput;
+      if(k==='palette'){if(t.value!=='custom')applyStartingPalette(t.value,null,'[data-lg-input="palette"]');return;}
       if(k==='name'&&L0.input.name==='TERRAFOLD'&&L0.input.letters==='TF'&&!L0.concepts.length&&t.value!=='TERRAFOLD'){
         L0.input.letters='';const field=$('[data-lg-input="letters"]');if(field)field.value='';
       }
@@ -352,13 +416,20 @@
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-lg],[data-lg-set]'); if (!b) return;
     const L0 = ls(), a = b.dataset.lg;
+    if(a==='choosePreset'){applyStartingPalette(b.dataset.value,null,'[data-lg="choosePreset"][data-value="'+b.dataset.value+'"]');return;}
+    if(a==='applyCustomPalette'){
+      const draft=Object.fromEntries(Array.from(document.querySelectorAll('[data-lg-custom]'),f=>[f.dataset.lgCustom,f.value.trim()]));
+      if(!applyStartingPalette('custom',draft,'[data-lg="applyCustomPalette"]'))$('#lgCustomMsg').textContent='Enter valid #RRGGBB colors and choose an ink/background combination with at least 4.5:1 contrast. Nothing changed.';
+      return;
+    }
     if (b.dataset.lgSet) { const k = b.dataset.lgSet, val = k === 'palette' ? +b.dataset.value : b.dataset.value || (k === 'symbol' ? null : b.dataset.value); let patch = { [k]: val };
       if (k === 'construction') patch.frame = Lg().framesFor(val).find((f) => f === sel().frame) || (val === 'integrated' && Lg().guidance(sel()).folded ? 'folded' : Lg().framesFor(val)[0]);
-      if (k === 'palette') patch.colors = {};
+      if(k==='palette'){applyStartingPalette(b.dataset.value,null,'[data-lg-set="palette"][data-value="'+b.dataset.value+'"]');return;}
       setSel(Lg().change(sel(), patch)); render(); return; }
     if (a === 'generate') generate(false);
     else if(a==='customAI')customLogo();
     else if(a==='newBrief')newLogoBrief();
+    else if(a==='refreshLogoDirection'&&activeLogoBrief){const f=$('#logoAINotes');if(f){const {inp,active}=activeLogoBrief;f.value=logoDirectionBrief(inp,active,++activeLogoBrief.index);f.focus({preventScroll:true});}}
     else if(a==='copyBrief'){const field=$('#customLogoBrief');try{await navigator.clipboard.writeText(field.value);toast('Logo brief copied.');}catch{field.select();}}
     else if (a === 'more') generate(true);
     else if (a === 'creativeArt') {
@@ -370,10 +441,10 @@
         setSel(Lg().absorb(selected,d));editing=true;save();render();
       },{title:'Logo artwork layer',openAI:true,brief:style=>Studio.editorialImageBrief({brand:selected.name,headline:selected.type||'brand identity',customVisualInstruction:selected.keywords||selected.style},'logo',style)});
     }
-    else if (a === 'select') { L0.selected = +b.dataset.index; undo = []; mocks = {}; editing = false; save(); render(); }
-    else if (a === 'edit') { L0.selected = +b.dataset.index; editing = true; save(); render(); $('#lgEditor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    else if (a === 'select') { const n=+b.dataset.index;if(!L0.concepts[n])return;if(n!==L0.selected)undo=[];L0.selected=n;mocks={};editing=false;save();rerenderFocus('.lg-pick[data-index="'+n+'"]'); }
+    else if (a === 'edit') { const n=+b.dataset.index;if(!L0.concepts[n])return;if(n!==L0.selected)undo=[];L0.selected=n; editing = true; save(); render(); $('#lgEditor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (a === 'restore') { const c = L0.history[+b.dataset.h][+b.dataset.c]; L0.history.unshift(L0.concepts); L0.concepts = [JSON.parse(JSON.stringify(c)), ...L0.concepts.filter((x) => Lg().sig(x) !== Lg().sig(c))].slice(0, CONCEPT_COUNT); L0.selected = 0; save(); render(); }
-    else if (a === 'undo') { const prev = undo.pop(); if (prev) { L0.concepts[L0.selected] = JSON.parse(prev); mocks = {}; save(); render(); } }
+    else if (a === 'undo') { const prev=undo.pop();if(prev){L0.concepts[L0.selected]=JSON.parse(prev.spec);if(prev.restore){L0.input.palette=prev.restore.palette;if(prev.restore.customPalette)L0.input.customPalette=prev.restore.customPalette;else delete L0.input.customPalette;}mocks={};save();rerenderFocus('[data-lg="undo"]');} }
     else if (a === 'reset') { if (confirm('Remove your manual edits from this concept?')) { setSel({ ...sel(), overrides: {}, extras: [], colors: {}, layerOrder: [] }); render(); } }
     else if (a === 'save') saveRevision();
     else if (a === 'batch') runBatch(+$('#lgBatchN').value);
