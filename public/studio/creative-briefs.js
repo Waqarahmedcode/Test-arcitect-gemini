@@ -7,7 +7,23 @@
   'sculptural':'Structured 3D composition: use purposeful geometric forms, tactile matte materials, physically plausible lighting and carefully restrained reflections. Keep the scene architectural, not a floating stock collage.',
   'minimal':'Minimal graphic composition: understated form, a quiet surface, warm neutral light and generous negative space.'
  };
- const palette=c=>{const p=S.palette(c);return [p.p,p.a,p.d].join(', ');};
+ const DIRECTIONS={
+  'quiet-portfolio':{label:'Quiet portfolio',detail:'Projects and skills first. Calm paper, compact navigation, and a simple contact link.',brief:'Quiet student or personal portfolio: neutral paper, crisp editorial type, and breathing room for a real portrait or one abstract study-related object. Avoid retail cues, invented accomplishments and likenesses.'},
+  'warm-editorial':{label:'Warm editorial',order:'portfolio-first',detail:'Lead with work and services. Warm editorial spacing and an optional portrait.',brief:'Warm freelancer editorial: muted amber in the light, natural materials, a believable workspace detail, room for a short caption and a tidy case-study crop. A real supplied portrait is optional; never invent one.'},
+  'studio-editorial':{label:'Studio editorial',order:'portfolio-first',detail:'Services lead in an aligned three-card rail, with one primary inquiry action.',brief:'Studio editorial for an agency or B2B service: restrained monochrome surfaces with one deliberate accent, practical details relevant to the service, and clear left or lower text-safe space. No fabricated clients, buildings or team portraits.'},
+  'product-showcase':{label:'Product showcase',order:'offer-first',detail:'Lead with supplied products, consistent media, and a clear order or inquiry action.',brief:'Product-first photography with equal scale across crops, generous breathing room and a clean ivory or neutral set. Use an accent only where it supports the niche. Use a supplied real product photo for accuracy; otherwise label the concept as conceptual. No invented prices or badges.'},
+  'soft-clay':{label:'Soft clay',detail:'Softer corners and tactile surface treatment in your current palette.',brief:'Soft clay editorial: matte tactile materials, restrained rounded forms, pale tonal depth and gentle shadows. Keep separation and readable contrast rather than glossy decorative noise.'}
+ };
+ function designDirections(c={}){
+  const relevant=c.category==='portfolio'?(c.sitePortfolio==='personal'?'quiet-portfolio':c.sitePortfolio==='freelance'?'warm-editorial':null):c.category==='business'?(c.siteMarket==='b2b'?'studio-editorial':c.siteMarket==='b2c'?'product-showcase':null):null;
+  return [relevant,'soft-clay'].filter(Boolean).map(id=>({id,...DIRECTIONS[id]}));
+ }
+ function designDirection(c){return designDirections(c).find(d=>d.id===c.siteDesignDirection)||null;}
+ const palette=c=>{
+  const themes={'sea-sun':['#0e6457','#e8bd46','#143b36'],'ink-cream':['#4b3228','#9b4f36','#352822'],'cool-slate':['#214667','#42718b','#192f48']};
+  const effective=Object.hasOwn(themes,c.siteTheme)?themes[c.siteTheme]:null,p=S.palette(c);
+  return (effective||[p.p,p.a,p.d]).join(', ');
+ };
  function brief(c={},purpose='creative',treatment='editorial',slot={}){
   const brand=content(c.brand)||'the supplied brand',name=content(slot.name||c.headline)||'the subject',market=c.siteMarket,platform=c.socialPlatform,portfolio=c.sitePortfolio;
   const line=themes[treatment]||themes.editorial;
@@ -21,8 +37,10 @@
    logo:'Optional raster artwork layer beside a vector logo, not the vector mark. Create one original simple accent or symbol. Do not include text or recreate a trademark. Keep the native lettering and shape layers separate.',
    creative:'Artwork for a digital product. Make one commercially presentable visual with a distinctive subject, tidy negative space and no invented claims.'
   };
-  return [byPurpose[purpose]||byPurpose.creative,'Brand or owner: '+brand+'. Subject: '+name+'.',line,'Use these brand colours as accents: '+palette(c)+'.',purpose==='hero'?'Create one wide landscape image, preferably 16:9, with a crop-safe focal point. Reserve a quiet left or lower area for separate editable headlines and buttons. Do not render any text.':'Keep the subject away from the outer 10% so it can be cropped and adapted.', 'No watermarks, native type, invented endorsements or logos. Keep all UI text and vector elements separate.',content(slot.description||c.customVisualInstruction)].filter(Boolean).join(' ');
+  return [byPurpose[purpose]||byPurpose.creative,'Brand or owner: '+brand+'. Subject: '+name+'.',line,['hero','about','product','work'].includes(purpose)?designDirection(c)?.brief:'','Use these brand colours as accents: '+palette(c)+'.',purpose==='hero'?'Create one wide landscape image, preferably 16:9, with a crop-safe focal point. Reserve a quiet left or lower area for separate editable headlines and buttons. Do not render any text.':'Keep the subject away from the outer 10% so it can be cropped and adapted.', 'No watermarks, native type, invented endorsements or logos. Keep all UI text and vector elements separate.',content(slot.description||c.customVisualInstruction)].filter(Boolean).join(' ');
  }
+ S.siteDesignDirections=designDirections;
+ S.siteDesignDirection=designDirection;
  S.EDITORIAL_IMAGE_TREATMENTS=themes;
  S.editorialImageBrief=brief;
 })(typeof window==='undefined'?globalThis:window);
