@@ -19,6 +19,13 @@
   return [relevant,'soft-clay'].filter(Boolean).map(id=>({id,...DIRECTIONS[id]}));
  }
  function designDirection(c){return designDirections(c).find(d=>d.id===c.siteDesignDirection)||null;}
+ const CARD_FINISHES={
+  solid:{label:'Solid editorial',brief:'Finish: flat editorial paper and crisp edges, with no gloss.'},
+  clay:{label:'Soft clay',brief:'Finish: tactile matte clay, gently rounded surfaces and soft contact shadows.'},
+  gloss:{label:'Glossy gradient',brief:'Finish: controlled glossy highlights and a gentle gradient using the stated palette; keep legibility and avoid visual clutter.'},
+  pinned:{label:'Pinned accent',brief:'Finish: one restrained pin-like accent on an aligned editorial card; no tilting or visual clutter.'}
+ };
+ function siteCardFinish(c={}){return Object.hasOwn(CARD_FINISHES,c.siteCardFinish)?c.siteCardFinish:'';}
  const palette=c=>{
   const themes={'sea-sun':['#0e6457','#e8bd46','#143b36'],'ink-cream':['#4b3228','#9b4f36','#352822'],'cool-slate':['#214667','#42718b','#192f48']};
   const effective=Object.hasOwn(themes,c.siteTheme)?themes[c.siteTheme]:null,p=S.palette(c);
@@ -37,8 +44,10 @@
    logo:'Optional raster artwork layer beside a vector logo, not the vector mark. Create one original simple accent or symbol. Do not include text or recreate a trademark. Keep the native lettering and shape layers separate.',
    creative:'Artwork for a digital product. Make one commercially presentable visual with a distinctive subject, tidy negative space and no invented claims.'
   };
-  return [byPurpose[purpose]||byPurpose.creative,'Brand or owner: '+brand+'. Subject: '+name+'.',line,['hero','about','product','work'].includes(purpose)?designDirection(c)?.brief:'','Use these brand colours as accents: '+palette(c)+'.',purpose==='hero'?'Create one wide landscape image, preferably 16:9, with a crop-safe focal point. Reserve a quiet left or lower area for separate editable headlines and buttons. Do not render any text.':'Keep the subject away from the outer 10% so it can be cropped and adapted.', 'No watermarks, native type, invented endorsements or logos. Keep all UI text and vector elements separate.',content(slot.description||c.customVisualInstruction)].filter(Boolean).join(' ');
+  return [byPurpose[purpose]||byPurpose.creative,'Brand or owner: '+brand+'. Subject: '+name+'.',line,['hero','about','product','work'].includes(purpose)?designDirection(c)?.brief:'',['hero','about','product','work'].includes(purpose)?CARD_FINISHES[siteCardFinish(c)]?.brief:'','Use these brand colours as accents: '+palette(c)+'.',purpose==='hero'?'Create one wide landscape image, preferably 16:9, with a crop-safe focal point. Reserve a quiet left or lower area for separate editable headlines and buttons. Do not render any text.':'Keep the subject away from the outer 10% so it can be cropped and adapted.', 'No watermarks, native type, invented endorsements or logos. Keep all UI text and vector elements separate.',content(slot.description||c.customVisualInstruction)].filter(Boolean).join(' ');
  }
+ S.siteCardFinish=siteCardFinish;
+ S.SITE_CARD_FINISHES=CARD_FINISHES;
  S.siteDesignDirections=designDirections;
  S.siteDesignDirection=designDirection;
  S.EDITORIAL_IMAGE_TREATMENTS=themes;
