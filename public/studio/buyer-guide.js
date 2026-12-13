@@ -20,5 +20,13 @@ ${hostOnly?'': '<h3>With access to the Signal Desk editor</h3><p>Open <strong>Se
 <section id="upload"><h2>3. Use the finished product</h2><p>Choose the correct file type for the destination platform. Preview on a phone and desktop if applicable. Follow the actual licence supplied with the purchase and verify rights to replacement images or fonts. This guide does not grant additional rights.</p></section>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>body{margin:0;color:#212a39;background:#f4f5f6;font:16px/1.58 system-ui}main{max-width:760px;margin:auto;padding:clamp(18px,5vw,44px)}header,section{background:#fff;border:1px solid #dfe3e9;border-radius:12px;padding:clamp(14px,3vw,28px);margin-bottom:16px}h1,h2,h3{line-height:1.2;margin:0 0 .65em}h2{font-size:1.32rem}h3{font-size:1rem;margin-top:1.3em}a{color:#21478a}nav{display:flex;flex-wrap:wrap;gap:8px 18px}ol,ul{padding-left:1.3em}code{overflow-wrap:anywhere}.label{font-size:.78rem;letter-spacing:.07em;text-transform:uppercase;color:#495b76}@media print{body{background:white}main{padding:0}header,section{border:0;padding:8px 0}nav,.print-help{display:none}h2,h3{break-after:avoid}}</style></head><body><main><header><p class="label">Signal Desk · Template handoff</p><h1>${title}</h1><p class="print-help">Works without signing in. To keep a PDF copy, use your browser’s Print → Save as PDF.</p><nav aria-label="Guide sections"><a href="#open">Open</a><a href="#customize">Customize</a><a href="#upload">${site?'Host':'Use'}</a>${inventory?'<a href="#files">Included files</a>':''}</nav></header>${sections}${inventory?'<section id="files"><h2>Included files</h2><ul>'+inventory+'</ul></section>':''}</main></body></html>`;
  }
- root.SDBuyerGuide={html};
+ const pdfPaths={website:'/guides/Website-Buyer-Guide.pdf',host:'/guides/Hosting-Quick-Guide.pdf',design:'/guides/Design-and-Logo-Buyer-Guide.pdf'};
+ async function pdf(kind){
+  const res=await fetch(pdfPaths[kind]||pdfPaths.design,{cache:'force-cache'});
+  if(!res.ok)throw Error('Guide unavailable');
+  const bytes=new Uint8Array(await res.arrayBuffer());
+  if(bytes.length<1000||bytes[0]!==37||bytes[1]!==80||bytes[2]!==68||bytes[3]!==70)throw Error('Guide unavailable');
+  return bytes;
+ }
+ root.SDBuyerGuide={html,pdf,pdfPaths};
 })(typeof window==='undefined'?globalThis:window);
