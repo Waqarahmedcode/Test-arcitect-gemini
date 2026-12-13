@@ -392,7 +392,7 @@ async function generateWebsiteHero(b){
 }
 async function runWebsiteImage(c,prompt,button,status,onPhoto){
  const source=String(prompt||'').trim();if(!status||!button||websiteImageRunning.has(c))return;
- const say=(value)=>{if(status.isConnected){status.hidden=false;status.textContent=value;}};
+ const say=(value)=>{if(cfg()!==c)return;const display=status.isConnected?status:status.id?document.getElementById(status.id):null;if(display){display.hidden=false;display.textContent=value;}else toast(value);};
  if(!source){say('Enter an artwork prompt first.');return;}
  websiteImageRunning.add(c);button.disabled=true;say('Checking saved image setup…');
  try{
@@ -405,7 +405,8 @@ async function runWebsiteImage(c,prompt,button,status,onPhoto){
   const data=await res.json().catch(()=>null);if(!data)throw Error('Signal Desk did not return an image response (HTTP '+res.status+'). Check your preview connection. Nothing was retried.');if(!res.ok||!data.ok)throw Error(data.error?.message||'Image generation did not succeed (HTTP '+res.status+'). Nothing was retried.');
   if(typeof data.image!=='string'||!/^data:image\/(?:png|jpe?g|webp);base64,/i.test(data.image))throw Error('The provider did not return a usable image.');
   const photo={...await readPhoto(await(await fetch(data.image)).blob(),'AI generated (Gemini)'),assetOrigin:'ai'};
-  if(cfg()===c&&button.isConnected)onPhoto(photo);
+  if(cfg()===c)onPhoto(photo);
+  else toast('Image returned, but the original project is no longer open. Nothing was overwritten.');
  }catch(e){say(e.message||'The image could not be added.');}finally{websiteImageRunning.delete(c);if(button.isConnected)button.disabled=false;}
 }
 function getHeroGemini(){
@@ -476,10 +477,11 @@ function websiteBriefFields(c){
  <details class="site-design-details" data-quick-group="cards"${websiteDetailMemory.has('cards')?' open':''}><summary>Card titles and descriptions</summary><div class="stack"><div class="row website-browser-tools">${btn('Show cards in preview','focusPreviewCards')}${btn('Add block','addEntry')}</div>${c.entries.map((e,i)=>`<div class="stack preview-card-copy">${editEntry(i,'title',e.title)}${editEntry(i,'detail',e.detail)}${((c.category==='business'&&c.siteMarket!=='b2c')||Studio.b2bStarterPresentation?.(c))?btn(c.siteGallery?.[i]?'Replace service image':'Add service image','serviceCardImage','','data-index="'+i+'"'):''}${btn('Remove block','removeEntry','danger','data-index="'+i+'"')}</div>`).join('')}</div></details>`;
 }
 function serviceCardImage(b){
- const c=cfg(),i=Number(b.dataset.index);
- if(!Number.isInteger(i)||!c.entries[i]||!((c.category==='business'&&c.siteMarket!=='b2c')||Studio.b2bStarterPresentation?.(c)))return;
+ const c=cfg(),i=Number(b.dataset.index),entry=c.entries[i];
+ if(!Number.isInteger(i)||!entry||!((c.category==='business'&&c.siteMarket!=='b2c')||Studio.b2bStarterPresentation?.(c)))return;
  siteArtworkPicker(c,{key:'service-card-'+i,title:'Service card image',purpose:'service'},photo=>{
-  if(cfg()!==c||!c.entries[i])return;
+  if(cfg()!==c)return;
+  if(c.entries[i]!==entry){toast('The original card moved or was removed. No image was overwritten.');return;}
   const g=c.siteGallery||=[];g[i]=photo;c.siteFeatureMedia='show';
   saveSoon(true);render();
  });
