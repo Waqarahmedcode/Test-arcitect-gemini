@@ -10,7 +10,7 @@ const isWorkspace=req=>new URL(req.url).searchParams.get('workspace')==='1';
 const CF_FLUX='@cf/black-forest-labs/flux-1-schnell';
 const cfSetup=()=>{
   const account=process.env.SIGNALDESK_CF_ACCOUNT_ID?.trim();
-  const token=process.env.SIGNALDESK_CF_AI_TOKEN?.trim();
+  const token=(process.env.SIGNALDESK_CF_AI_TOKEN||process.env.signaldesk_cf_ai_token)?.trim();
   const confirmedFree=process.env.SIGNALDESK_CF_FREE_ONLY==='yes';
   return /^[a-f0-9]{32}$/i.test(account||'')&&token&&confirmedFree?{account,token}:null;
 };
