@@ -23,6 +23,18 @@ async function quoteIdeas(request,data){
   if(!Array.isArray(lines)||lines.length!==3||lines.some(x=>typeof x!=='string'||x.trim().length<5||x.length>95||/[<>\n\r]/.test(x))||new Set(lines.map(x=>x.trim().toLowerCase())).size!==3)throw new HttpError(502,'invalid_draft','Writing provider did not return three usable quotes.');
   return json({ok:true,provider,model,lines:lines.map(x=>x.trim())});
 }
+function providerRefusal(status,subject){
+  const code=Number.isInteger(status)&&status>=400&&status<=599?status:null;
+  const note={
+    400:'The selected model did not accept the request. Check model compatibility or simplify the prompt.',
+    401:'The provider did not accept the key. Check the saved key in Integrations.',
+    403:'Access was denied. Check the key’s project and model permissions.',
+    404:'This model or endpoint was not available. Check your saved model.',
+    422:'The selected model could not use these inputs. Simplify the prompt or check model compatibility.',
+    429:'The provider rate-limited the request or the project has reached a quota. Check provider limits or billing.',
+  }[code]||(code&&code>=500?'The provider reported a temporary service error.':'Check the selected model and provider settings.');
+  return new HttpError(502,'ai_failed',subject+' failed'+(code?' (provider HTTP '+code+')':'')+'. '+note+' Nothing was retried.');
+}
 const conceptLayouts=['split-studio','stacked-cover','typographic-frame','spotlight','feature-tiles','asymmetric-card'];
 const conceptStyles=['Editorial','Minimal','Bold','Soft studio'];
 const conceptSurfaces=['flat','outline','depth','light-frame'];
@@ -71,7 +83,7 @@ async function logoIdeas(request,data){
     ?await fetch('https://api.openai.com/v1/responses',{method:'POST',redirect:'error',signal,headers:{authorization:'Bearer '+saved.key,'content-type':'application/json'},body:JSON.stringify({model,input:prompt,max_output_tokens:1400,store:false})})
     :await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',redirect:'error',signal,headers:{'x-goog-api-key':saved.key,'content-type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:1400}})});
  }catch{throw new HttpError(502,'provider_unreachable','Logo provider did not respond. No retry was attempted.');}
- if(!res.ok)throw new HttpError(502,'ai_failed','Logo provider rejected the request. Nothing was retried.');
+ if(!res.ok)throw providerRefusal(res.status,'Logo directions');
  const body=await res.json().catch(()=>({}));
  const txt=provider==='openai'?(Array.isArray(body.output)?body.output:[]).flatMap(x=>x.content||[]).filter(x=>x.type==='output_text').map(x=>x.text).join(''):(body.candidates?.[0]?.content?.parts||[]).filter(x=>!x.thought).map(x=>x.text||'').join('');
  let v;try{v=JSON.parse(txt).concepts;}catch{}
@@ -137,7 +149,7 @@ export async function POST(request) {
           generationConfig:{responseModalities:['IMAGE'],candidateCount:1}}),
       });
     }
-    if (!res.ok) throw new HttpError(502,'ai_failed',`The provider rejected the image request (HTTP ${res.status}). Nothing was retried.`);
+    if (!res.ok) throw providerRefusal(res.status,'Image request');
     const body=await res.json().catch(()=>({}));
     const part=body.candidates?.[0]?.content?.parts?.find(p=>p.inlineData?.data);
     const b64=provider==='openai'?body.data?.[0]?.b64_json:part?.inlineData?.data;
