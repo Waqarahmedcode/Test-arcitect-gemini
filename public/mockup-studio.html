@@ -62,8 +62,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
         <button id="clearPhoto">Use built-in garment</button>
         <button type="button" id="mockupLooks">Show 3 local looks</button><div id="mockupLookChoices" class="row"></div>
         <details><summary>Optional AI garment photo</summary>
-          <p class="small">Generate a blank garment, then place your print separately. Each request can cost API credits.</p>
-          <label>Image instructions <textarea id="mockupPrompt" rows="3" style="width:100%">Realistic studio photograph of a blank garment, neutral lighting, visible textile and folds, no logo or text.</textarea></label>
+          <p class="small">Generate a blank garment, then blend your original print onto it. Each image request can use API credits.</p>
+          <label>Photo setup <select id="mockupPose"><option value="studio">Studio flat lay</option><option value="worn">Worn · face out of frame</option></select></label>
+          <label>Image instructions <textarea id="mockupPrompt" rows="5" style="width:100%"></textarea></label>
+          <button type="button" id="mockupResetPrompt">Reset to this garment’s brief</button>
           <label>Provider &amp; model <select id="mockupProvider"><option value="">Check saved providers</option></select></label>
           <div class="row"><button type="button" id="mockupCheck">Load saved models</button><button type="button" id="mockupGenerate" disabled>Generate one photo</button><button type="button" id="mockupCopy">Copy prompt</button></div>
           <p class="small">No key? Generate elsewhere and upload the photo above.</p>
@@ -76,7 +78,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
         <div class="view active" data-view="front"><span class="tag">Front</span><canvas id="cFront" width="1600" height="1840" aria-label="Front mockup preview"></canvas></div>
         <div class="view" data-view="back"><span class="tag">Back</span><canvas id="cBack" width="1600" height="1840" aria-label="Back mockup preview"></canvas></div>
       </div>
-      <p class="small">Garment cut and camera angle stay the same for every colour. The print follows the chest curve, picks up fabric folds and lighting, and is exported at 1600×1840 px.</p>
+      <p class="small">The built-in garment keeps the same cut and camera angle across local colours. On a photo, use placement and size to align your print; the fabric control adds subtle curvature and samples light only inside the print. Exports are 1600×1840 px.</p>
     </section>
   </div>
 </div>
@@ -110,7 +112,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
   const PLACEMENTS = { center: [0, 0, 1], leftchest: [0.22, -0.1, 0.32], full: [0, 0.12, 1.2], upper: [0, -0.12, 0.85] };
 
   // ---------- state ----------
-  const blankSide = () => ({ art: null, artName: '', printMode: 'original', printColor: '#ffffff', placement: 'center', size: 62, px: 0, py: 0, photo: null, none: false });
+  const blankSide = () => ({ art: null, artName: '', printMode: 'original', printColor: '#ffffff', placement: 'center', size: 62, px: 0, py: 0, photo: null, pose: 'studio', none: false });
   const state = { garment: 'tshirt', color: GARMENT_COLORS[0], bg: 'studio', side: 'front', realism: 70, sides: { front: blankSide(), back: blankSide() }, payload: null, arts: [] };
   const status = (t) => ($('#status').textContent = t);
 
@@ -119,6 +121,26 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
   noise.width = noise.height = 256;
   { const n = noise.getContext('2d'), img = n.createImageData(256, 256); for (let i = 0; i < img.data.length; i += 4) { const v = 110 + Math.random() * 40; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; } n.putImageData(img, 0, 0); }
 
+  let automaticPrompt = '';
+  function garmentPrompt(garment, side, colour, pose) {
+    const item = garment === 'hoodie'
+      ? 'heavyweight brushed-cotton fleece pullover hoodie, with realistic rib-knit cuffs and hem'
+      : 'heavyweight combed cotton-jersey crew-neck T-shirt with visible stitching and ribbed collar';
+    const setup = pose === 'worn'
+      ? 'Worn by an anonymous adult, cropped below the chin to the hips with the face entirely out of frame. Natural upright posture, arms relaxed and held clear of the print area.'
+      : 'Garment alone, symmetrically arranged on a neutral matte studio surface with gentle natural folds. Camera square to the fabric.';
+    const view = side === 'back' ? 'Straight-on BACK view. Keep the upper back panel visible' : 'Straight-on FRONT view. Keep the chest panel visible';
+    return [`Premium apparel product photograph, ${item}. Match the garment colour to ${colour}; use neutral white balance.`, setup,
+      `${view} and centred, with continuous fabric in the usual print placement. Use a vertical crop and keep the neckline, sleeves and hem in frame.`,
+      'Large softbox key and gentle fill, realistic cotton weave, coherent shadows, fine seams and a few believable folds. Preserve texture and detail in darker areas. A clean editorial ecommerce photo, not a glossy render.',
+      'The garment must be completely blank: no lettering, logos, art, watermarks, jewellery, or props over the garment. The original print will be applied separately.'].join(' ');
+  }
+  function syncMockupPrompt(force = false) {
+    const field = $('#mockupPrompt');
+    if (!force && field.value !== automaticPrompt) return;
+    automaticPrompt = garmentPrompt(state.garment, state.side, state.color, $('#mockupPose').value);
+    field.value = automaticPrompt;
+  }
   const loadImg = (src) => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
 
   // ---------- artwork ----------
@@ -208,19 +230,56 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     if (art) drawPrint(ctx, art, shape.print, sd, g, null);
   }
 
-  // Print with chest curvature, fold displacement and the garment's own light & shadow on top
+  // Sample the local photo rather than darken the rectangular area behind transparent art.
+  function fabricLight(photo, x0, y0, w, h, strength) {
+    const map = document.createElement('canvas');
+    map.width = Math.max(8, Math.min(112, Math.ceil(w / 4)));
+    map.height = Math.max(8, Math.min(112, Math.ceil(h / 4)));
+    const mw = map.width, mh = map.height, c = map.getContext('2d', { willReadFrequently: true });
+    const scale = Math.min(W / photo.naturalWidth, H / photo.naturalHeight);
+    const dw = photo.naturalWidth * scale, dh = photo.naturalHeight * scale;
+    c.drawImage(photo, ((W - dw) / 2 - x0) * mw / w, ((H - dh) / 2 - y0) * mh / h, dw * mw / w, dh * mh / h);
+    let image;
+    try { image = c.getImageData(0, 0, mw, mh); } catch { return null; }
+    const light = new Float32Array(mw * mh), weight = new Float32Array(light.length), phase = new Float32Array(mw);
+    let n = 0, sum = 0;
+    for (let i = 0; i < light.length; i++) {
+      const j = i * 4, a = image.data[j + 3] / 255;
+      const value = .2126 * image.data[j] + .7152 * image.data[j + 1] + .0722 * image.data[j + 2];
+      light[i] = value; weight[i] = a; sum += value * a; n += a;
+    }
+    if (n < 1) return null;
+    const mid = sum / n, norm = Math.max(35, Math.min(mid, 255 - mid));
+    const at = (x, y) => y * mw + Math.max(0, Math.min(mw - 1, x));
+    for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
+      const i = at(x, y), j = i * 4;
+      const broad = (light[at(x - 5,y)] + light[at(x - 2,y)] + light[i] + light[at(x + 2,y)] + light[at(x + 5,y)]) / 5;
+      const d = ((light[i] - broad) * .58 + (light[i] - mid) * .35) / norm;
+      const shade = d < 0 ? 0 : 255;
+      image.data[j] = image.data[j + 1] = image.data[j + 2] = shade;
+      image.data[j + 3] = Math.round(255 * Math.min(d < 0 ? .33 : .20, Math.abs(d) * strength * .44) * weight[i]);
+      if (y >= mh * .28 && y < mh * .72) phase[x] += (light[at(x + 2,y)] - light[at(x - 2,y)]) * weight[i] / Math.ceil(mh * .44);
+    }
+    c.putImageData(image, 0, 0);
+    return { map, phase };
+  }
+  // Print with gentle chest curvature and an ink-only fabric lighting overlay.
   function drawPrint(ctx, art, area, sd, g, photo) {
     const [ox, oy, ks] = PLACEMENTS[sd.placement] || PLACEMENTS.center;
-    const w = area.w * ks * (sd.size / 62), h = (w * art.height) / art.width;
+    const ratio = art.height / art.width;
+    const w = Math.min(area.w * ks * (sd.size / 62), H * .82 / ratio), h = w * ratio;
     const cx = area.cx + ox * 1000 * 0.5 * (sd.placement === 'leftchest' ? 1 : 0) + sd.px * 6, cy = area.cy + oy * 1000 * 0.5 + sd.py * 6 + (sd.placement === 'leftchest' ? -60 : 0);
     const x0 = cx - w / 2, y0 = cy - h / 2;
     const k = state.realism / 100;
+    const texture = photo && k ? fabricLight(photo, x0, y0 - 20, w, h + 40, k) : null;
     // warp into an offscreen canvas in design space
     const off = document.createElement('canvas'); off.width = Math.ceil(w * SCALE); off.height = Math.ceil((h + 40) * SCALE);
     const o = off.getContext('2d'), strips = Math.max(40, Math.round(off.width / 3));
     for (let i = 0; i < strips; i++) {
       const u = i / strips, sx = u * art.width, sw = art.width / strips + 1;
-      const t = (u - 0.5) * 2, curve = 1 - 0.035 * k * t * t, dy = (Math.sin(u * Math.PI * 3.2 + 0.6) * 5 + t * t * 10) * k * SCALE;
+      const t = (u - 0.5) * 2, curve = 1 - 0.035 * k * t * t;
+      const localFold = texture ? Math.max(-4, Math.min(4, texture.phase[Math.min(texture.phase.length - 1, Math.round(u * (texture.phase.length - 1)))] / 11)) : Math.sin(u * Math.PI * 3.2 + 0.6) * 5;
+      const dy = (localFold + t * t * 7) * k * SCALE;
       const dh = off.height - 40 * SCALE;
       o.drawImage(art, sx, 0, sw, art.height, u * off.width, dy + (dh * (1 - curve)) / 2 + 20 * SCALE, off.width / strips + 1, dh * curve);
     }
@@ -231,21 +290,27 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
       o.globalCompositeOperation = 'source-atop'; o.globalAlpha = 0.9; o.drawImage(sh, 0, 0); o.globalAlpha = 1;
       o.globalCompositeOperation = 'source-atop'; o.globalAlpha = 0.07 * k + 0.02; o.fillStyle = o.createPattern(noise, 'repeat'); o.fillRect(0, 0, off.width, off.height); o.globalAlpha = 1;
     }
-    ctx.save();
-    ctx.globalAlpha = 0.96;
-    ctx.drawImage(off, x0, y0 - 20, w, h + 40);
-    if (photo) { // let the photo's folds show through the print
-      ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.35 * k;
-      const kk = Math.min(W / photo.naturalWidth, H / photo.naturalHeight), dw = photo.naturalWidth * kk, dh = photo.naturalHeight * kk;
-      ctx.beginPath(); ctx.rect(x0, y0 - 20, w, h + 40); ctx.clip(); ctx.drawImage(photo, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    if (texture) {
+      o.globalCompositeOperation = 'source-atop';
+      o.drawImage(texture.map, 0, 0, off.width, off.height);
+      o.globalCompositeOperation = 'source-over';
     }
+    ctx.save(); ctx.globalAlpha = 0.96;
+    ctx.drawImage(off, x0, y0 - 20, w, h + 40);
     ctx.restore();
   }
 
-  let pending = null;
+  let pending = null, dirty = false;
   async function renderAll() {
+    dirty = true;
     if (pending) return pending;
-    pending = (async () => { try { await S.loadFonts(); await render('front'); await render('back'); syncControls(); } catch (e) { status('Could not render: ' + e.message); } finally { pending = null; } })();
+    pending = (async () => {
+      try {
+        await S.loadFonts();
+        while (dirty) { dirty = false; await render('front'); await render('back'); syncControls(); }
+      } catch (e) { status('Could not render: ' + e.message); }
+      finally { pending = null; }
+    })();
     return pending;
   }
 
@@ -254,6 +319,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     const sd = state.sides[state.side];
     for (const id of ['printMode', 'printColor', 'placement', 'size', 'px', 'py']) $('#' + id).value = sd[id];
     $('#realism').value = state.realism; $('#noArt').checked = sd.none; $('#bg').value = state.bg;
+    $('#mockupPose').value = sd.pose; syncMockupPrompt();
     document.querySelectorAll('[data-side]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.side === state.side));
     document.querySelectorAll('[data-garment]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.garment === state.garment));
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.dataset.view === state.side));
@@ -290,12 +356,15 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     catch { status('This image could not be opened.'); }
   });
   $('#photo').addEventListener('change', async (e) => {
-    const f = e.target.files[0]; if (!f) return;
+    const f = e.target.files[0], side = state.side; if (!f) return;
     const url = URL.createObjectURL(f);
-    try { state.sides[state.side].photo = await loadImg(url); renderAll(); status('Using your photo for the ' + state.side + '. Adjust placement to match the chest.'); }
+    try { state.sides[side].photo = await loadImg(url); renderAll(); status('Using your photo for the ' + side + '. Adjust placement to match this side.'); }
     catch { status('This photo could not be opened.'); }
+    finally { URL.revokeObjectURL(url); e.target.value = ''; }
   });
   $('#clearPhoto').addEventListener('click', () => { state.sides[state.side].photo = null; renderAll(); });
+  $('#mockupPose').onchange=()=>{state.sides[state.side].pose=$('#mockupPose').value;syncMockupPrompt();};
+  $('#mockupResetPrompt').onclick=()=>{syncMockupPrompt(true);status('Garment brief reset. No image was requested.');};
   let lookIndex=0;
   $('#mockupLooks').onclick=()=>{
     const list=$('#mockupLookChoices');list.replaceChildren();
@@ -316,7 +385,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
       const r=await fetch('/api/ai/image',{cache:'no-store'}),j=await r.json();
       if(!r.ok||!j.ok)throw Error();
       available=j.providers||{};picker.replaceChildren(new Option('Choose saved model',''));
-      for(const [p,v] of Object.entries(available)) if(v.saved)picker.add(new Option((p==='gemini'?'Gemini':'OpenAI')+' · '+v.image,p));
+      for(const [p,v] of Object.entries(available)) if(v.saved&&v.image)picker.add(new Option((p==='gemini'?'Gemini':'OpenAI')+' · '+v.image,p));
       generate.disabled=true;status(j.available?'Choose a model. No image was requested.':'No saved provider. Use the main app Settings or upload your image.');
     }catch{status('Could not check creative providers. The local preview still works.');}
   };

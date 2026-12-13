@@ -337,7 +337,7 @@
         const d=docOf(selected),w=Math.round(d.w*.46),h=Math.round(d.h*.46);
         d.layers.push({type:'image',key:'creative-'+uid(),name:'Optional image layer',src:p.src,iw:p.iw,ih:p.ih,x:(d.w-w)/2,y:(d.h-h)/2,w,h});
         setSel(Lg().absorb(selected,d));editing=true;save();render();
-      },{title:'Logo artwork layer',openAI:true,prompt:'Create a separate artwork layer for '+selected.name+'. Direction: '+(selected.keywords||selected.style||'minimal')+'. No lettering or watermark.'});
+      },{title:'Logo artwork layer',openAI:true,brief:style=>Studio.editorialImageBrief({brand:selected.name,headline:selected.type||'brand identity',customVisualInstruction:selected.keywords||selected.style},'logo',style)});
     }
     else if (a === 'select') { L0.selected = +b.dataset.index; undo = []; mocks = {}; editing = false; save(); render(); }
     else if (a === 'edit') { L0.selected = +b.dataset.index; editing = true; save(); render(); $('#lgEditor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }

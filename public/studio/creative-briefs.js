@@ -1,0 +1,27 @@
+(function(root){
+ const S=root.Studio;
+ const content=x=>String(x||'').replace(/[\s\u0000-\u001f]+/g,' ').trim().slice(0,190);
+ const themes={
+  'editorial':'Premium editorial art direction: a single clear focal point, directional natural light and precise composition.',
+  'cinematic':'Cinematic editorial photography: layered lighting, natural depth, intentional contrast and a credible, uncluttered set.',
+  'sculptural':'Premium 3D editorial render of tactile, softly rounded sculptural materials, physically plausible lighting and restrained reflections.',
+  'minimal':'Minimal graphic composition: understated form, a quiet surface, warm neutral light and generous negative space.'
+ };
+ const palette=c=>{const p=S.palette(c);return [p.p,p.a,p.d].join(', ');};
+ function brief(c={},purpose='creative',treatment='editorial',slot={}){
+  const brand=content(c.brand)||'the supplied brand',name=content(slot.name||c.headline)||'the subject',market=c.siteMarket,platform=c.socialPlatform,portfolio=c.sitePortfolio;
+  const line=themes[treatment]||themes.editorial;
+  const byPurpose={
+   hero:c.category==='portfolio'?(portfolio==='gallery'?'Portfolio hero for a photographer or artist. Present one work as the hero and keep the composition suitable for a gallery. Do not invent, replace or imitate the artist’s actual work.':portfolio==='showcase'?'Image-led portfolio hero. Use an exhibition-style product display and let the object take priority over styling.':'Professional or student portfolio hero. Create a subtle editorial setting, not a fictional headshot. Upload a real portrait separately if a likeness is required.')
+    :market==='b2b'?'Website hero for a business service. Use visual cues relevant to the service, not an invented office, staff or client. Focus on clarity and trust.':'Website hero for a business or storefront. Feature a single credible subject with clean depth; do not imply this is a real product photo unless the user has supplied it.',
+   about:'About-page visual. Create a wide brand atmosphere or a work-related detail, without fabricating a team, premises or credentials.',
+   product:'Product visual. Compose a single focal object with clean edges, true materials and realistic proportions. If the actual product is not supplied, this is a conceptual image rather than an accurate photo; upload the real product for publishing.',
+   social:(platform==='linkedin'?'Visual for a LinkedIn document carousel or professional post. Prefer a scroll-stopping cover, clear hierarchy and room for short live copy.':platform==='instagram'?'Visual for an Instagram post, story or carousel. Keep focal detail inside centre safe area for crops and allow editable headline space.':platform==='facebook'?'Visual for a Facebook post. Design for fast recognition with a simple subject and safe margins.':'Social kit artwork, intended as an editable background across feed, story and carousel formats.')+' Generate one background, not a complete flattened bundle.',
+   logo:'Optional raster artwork layer beside a vector logo, not the vector mark. Create one original simple accent or symbol. Do not include text or recreate a trademark. Keep the native lettering and shape layers separate.',
+   creative:'Artwork for a digital product. Make one commercially presentable visual with a distinctive subject, tidy negative space and no invented claims.'
+  };
+  return [byPurpose[purpose]||byPurpose.creative,'Brand or owner: '+brand+'. Subject: '+name+'.',line,'Use these brand colours as accents: '+palette(c)+'.',purpose==='hero'?'Create a landscape image with a crop-safe focal point. Reserve a quiet left or lower area for editable headings and buttons.':'Keep the subject away from the outer 10% so it can be cropped and adapted.', 'No watermarks, native type, invented endorsements or logos. Keep all UI text and vector elements separate.',content(slot.description||c.customVisualInstruction)].filter(Boolean).join(' ');
+ }
+ S.EDITORIAL_IMAGE_TREATMENTS=themes;
+ S.editorialImageBrief=brief;
+})(typeof window==='undefined'?globalThis:window);

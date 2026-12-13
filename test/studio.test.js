@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { inflateRawSync } from 'node:zlib';
 
-for (const f of ['core', 'templates', 'apparel', 'planner', 'pptx', 'prompts', 'html', 'ideas']) vm.runInThisContext(fs.readFileSync(new URL(`../public/studio/${f}.js`, import.meta.url), 'utf8'), { filename: f });
+for (const f of ['core', 'templates', 'apparel', 'planner', 'pptx', 'prompts', 'creative-briefs', 'html', 'ideas']) vm.runInThisContext(fs.readFileSync(new URL(`../public/studio/${f}.js`, import.meta.url), 'utf8'), { filename: f });
 const S = globalThis.Studio;
 const base = { brand: 'Brew & Co', headline: 'Coffee worth waking up for', description: 'Small-batch roasts delivered fresh.', cta: 'Shop beans', audience: 'Coffee lovers',
   email: 'hello@brew.example', scheme: 2, style: 'Editorial', entries: [{ title: 'Fresh beans', detail: 'Roasted weekly.' }, { title: 'Free delivery', detail: 'On every order.' }, { title: 'Expert support', detail: 'Brewing guides.' }] };
@@ -202,7 +202,7 @@ test('website layouts change navigation and card geometry; order links are opt-i
  const c={brand:'Demo studio',category:'business',headline:'Custom shop',entries:[{title:'Product',detail:'Description'}],products:[{name:'Test kit',price:'123 PKR'}],siteOrderMode:'whatsapp',siteWhatsApp:'+92 300 0000000'};
  const pages=[0,1,2].map(variant=>Studio.sitePages({...c,variant})[0].html);
  for(const [i,cls] of ['split','centered','catalog'].entries()){
-  assert.ok(pages[i].includes('class="nav-'+cls+'"'));
+  assert.ok(pages[i].includes('class="nav-'+cls+' '));
   assert.ok(pages[i].includes('products-'+cls+' '));
   assert.ok(pages[i].includes('123 PKR'));
   assert.ok(pages[i].includes('https://wa.me/923000000000?text='));
@@ -322,7 +322,7 @@ test('full private preview uses edited page files, confines frames and keeps the
  assert.match(doc,/sandbox="allow-scripts"/);
  assert.match(f.srcdoc,/Edited business values/);
  assert.match(f.srcdoc,/data-cart-fragment="#cart-0.2"/);
- assert.match(f.srcdoc,/class="on" aria-current="page">About us/);
+ assert.match(f.srcdoc,/class="on" aria-current="page">About/);
  listener({source:{},data:{sd:1,type:'nav',page:'cart.html'}});
  assert.match(f.srcdoc,/Edited business values/);
  listener({source:f.contentWindow,data:{sd:1,type:'nav',page:'cart.html'}});
@@ -335,4 +335,23 @@ test('full private preview uses edited page files, confines frames and keeps the
 test('portfolio showcase has artwork, a relaxed hero frame and only provided social links',()=>{
  const html=S.sitePages({...base,category:'portfolio',sitePortfolio:'showcase',siteHeroFrame:'abstract',siteGallery:[{src:'data:image/png;base64,WA==',label:'My artwork'}],siteInstagram:'https://www.instagram.com/example/',siteLinkedIn:'javascript:alert(1)',siteCommerce:'yes'})[0].html;
  assert.match(html,/hero-frame-abstract/);assert.match(html,/Product showcase/);assert.match(html,/alt="My artwork"/);assert.match(html,/aria-label="Instagram"/);assert.doesNotMatch(html,/javascript:alert|id="shop"|data-cart-add|Signature Kit/);
+});
+
+test('compact website header and optional hamburger preserve independent visits and hide empty footer fields',()=>{
+ const baseSite={...base,category:'business',siteMarket:'b2c',siteHeroText:'overlay',photos:[{src:'data:image/png;base64,WA=='}],siteNavMode:'hamburger',siteFooterText:'A private demo tagline',siteCardSize:'compact',siteSocial:[{platform:'github',url:'https://github.com/example'},{platform:'custom',url:'javascript:alert(1)'},{platform:'linkedin',url:''}],siteTestimonial:'Real fixture quote',siteTestimonialBy:'Fixture person'};
+ const pages=S.sitePages(baseSite);
+ for(const {html} of pages){
+  assert.match(html,/site-nav-hamburger/);assert.match(html,/<details class="site-drawer">/);
+  assert.match(html,/A private demo tagline/);assert.match(html,/aria-label="GitHub"/);assert.doesNotMatch(html,/javascript:alert|aria-label="LinkedIn"/);
+ }
+ assert.match(pages[0].html,/<header class="wrap hero hero-overlay"/);assert.match(pages[0].html,/Real fixture quote/);
+ assert.doesNotMatch(S.sitePages({...baseSite,siteTestimonial:'',siteFooterText:'',siteSocial:[]})[0].html,/<section class="quotes"|<div class="social-links"|<p class="site-footer-note"/);
+});
+test('creative prompts distinguish art treatment, platform and editable logo layers',()=>{
+ const c={...base,category:'portfolio',sitePortfolio:'personal',socialPlatform:'linkedin'};
+ assert.match(S.editorialImageBrief(c,'hero','cinematic'),/Cinematic editorial photography/);
+ assert.match(S.editorialImageBrief(c,'hero','cinematic'),/not a fictional headshot/);
+ assert.match(S.editorialImageBrief(c,'social','sculptural'),/LinkedIn document carousel/);
+ assert.match(S.editorialImageBrief(c,'social','sculptural'),/3D editorial render/);
+ assert.match(S.editorialImageBrief(c,'logo'),/Keep the native lettering and shape layers separate/);
 });
