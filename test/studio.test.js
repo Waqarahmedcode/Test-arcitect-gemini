@@ -101,7 +101,7 @@ test('new design ideas change direction, brief, palette and layout every click',
 
 test('websites have linked Home, About and Contact pages', () => {
   const pages = S.sitePages({ ...base, category: 'business' });
-  assert.deepEqual(pages.map((p) => p.file), ['index.html', 'about.html', 'contact.html']);
+  assert.deepEqual(pages.map((p) => p.file), ['index.html', 'about.html', 'contact.html', 'privacy.html', 'terms.html']);
   for (const p of pages) {
     assert.match(p.html, /href="about\.html"/);
     assert.match(p.html, /href="contact\.html"/);
@@ -272,8 +272,8 @@ test('commerce is business-only, values stay numeric, and executable cart comput
  const c={category:'business',brand:'Fixture',headline:'Shop',siteCommerce:'yes',siteCurrency:'PKR',siteWhatsApp:'+92 300 0000000',products:[{name:'Sample kit',price:'1250.50',description:'Exact user description'},{name:'No price',price:''}]};
  assert.deepEqual(Studio.checkoutProducts(c),[{id:0,name:'Sample kit',price:125050}]);
  const pages=Studio.sitePages(c);
- assert.deepEqual(pages.map(x=>x.file),['index.html','about.html','contact.html','cart.html','checkout.html']);
- assert.equal(Studio.sitePages({...c,category:'portfolio'}).length,3);
+ assert.deepEqual(pages.map(x=>x.file),['index.html','about.html','contact.html','cart.html','checkout.html','privacy.html','terms.html']);
+ assert.equal(Studio.sitePages({...c,category:'portfolio'}).length,5);
  assert.match(pages[0].html,/Add to cart/);assert.match(pages[0].html,/Exact user description/);
  assert.match(pages[4].html,/No online payment is collected/);
  const dom=()=>({dataset:{},children:[],append(...n){this.children.push(...n)},replaceChildren(){this.children=[]}});
@@ -296,18 +296,18 @@ test('commerce is business-only, values stay numeric, and executable cart comput
 test('business market mode separates meetings and commerce, with optional visuals',()=>{
  const p={...base,category:'business',siteCommerce:'yes',siteBooking:'https://example.com/calendar',siteHeroMode:'none',siteAboutMode:'none',products:[{name:'Special beans',price:'1250.50'}]};
  const a=S.sitePages({...p,siteMarket:'b2b'});
- assert.equal(a.length,3);
+ assert.equal(a.length,5);
  assert.match(a[0].html,/href="https:\/\/example.com\/calendar">Book a meeting/);
  assert.match(a[0].html,/Professional services/);
  assert.doesNotMatch(a[0].html,/<div class="hero-media">|Special beans|data-cart-add/);
  assert.doesNotMatch(a[1].html,/<div class="media">/);
  assert.doesNotMatch(S.sitePages({...p,siteBooking:'javascript:alert(1)',siteMarket:'b2b'})[0].html,/javascript:alert/);
  const b=S.sitePages({...p,siteMarket:'b2c',siteProductStyle:'slides',siteOrderStyle:'offer-first'});
- assert.equal(b.length,5);
+ assert.equal(b.length,7);
  assert.match(b[0].html,/site-display-slides.*Special beans.*1250\.50/);
  assert.doesNotMatch(b[0].html,/<div class="pimg">/);
  assert.ok(b[0].html.indexOf('id="shop"')<b[0].html.indexOf('id="features"'));
- assert.equal(S.sitePages({...p,category:'portfolio',siteMarket:'b2c'}).length,3);
+ assert.equal(S.sitePages({...p,category:'portfolio',siteMarket:'b2c'}).length,5);
 });
 
 test('full private preview uses edited page files, confines frames and keeps the cart while navigating',()=>{
@@ -354,4 +354,18 @@ test('creative prompts distinguish art treatment, platform and editable logo lay
  assert.match(S.editorialImageBrief(c,'social','sculptural'),/LinkedIn document carousel/);
  assert.match(S.editorialImageBrief(c,'social','sculptural'),/3D editorial render/);
  assert.match(S.editorialImageBrief(c,'logo'),/Keep the native lettering and shape layers separate/);
+});
+
+test('footer includes local editable drafts, HTTPS overrides and an explicit WhatsApp opt-in',()=>{
+ const c={...base,category:'business',siteWhatsApp:'+92 300 1234567'};
+ const a=S.sitePages(c);
+ assert.match(a[0].html,/href="privacy.html">Privacy/);
+ assert.match(a[0].html,/href="terms.html">Terms/);
+ assert.doesNotMatch(a[0].html,/wa.me\/923001234567|aria-label="Social profiles"/);
+ assert.match(a.find(p=>p.file==='privacy.html').html,/Template draft/);
+ const b=S.sitePages({...c,sitePrivacyUrl:'https://example.com/privacy',siteFooterWhatsapp:'show'});
+ assert.equal(b.some(p=>p.file==='privacy.html'),false);
+ assert.match(b[0].html,/href="https:\/\/example.com\/privacy">Privacy/);
+ assert.match(b[0].html,/href="https:\/\/wa.me\/923001234567"/);
+ assert.doesNotMatch(S.sitePages({...c,siteLegalDrafts:'hide'})[0].html,/href="privacy.html"/);
 });
