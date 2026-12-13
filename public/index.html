@@ -62,6 +62,7 @@
 .lg-palette-area{display:grid;gap:7px;min-width:0;border-top:1px solid var(--line);margin-top:12px;padding-top:9px}.lg-palette-area .row{flex-wrap:wrap;gap:7px}.lg-palette-area .row .field{min-width:min(100%,190px)}.lg-palette-area p{margin:0}.lg-palette-picker{display:flex;gap:6px;overflow-x:auto;max-width:100%;padding:2px 3px 6px;scroll-snap-type:x proximity}.lg-palette-choice{display:grid;gap:4px;align-content:center;text-align:start;flex:0 0 106px;min-width:0;min-height:54px;padding:6px 8px;scroll-snap-align:start;font-size:.72rem;line-height:1.1;white-space:normal}.lg-palette-choice[aria-pressed=true]{border-color:var(--accent);background:#f0fbf5}.lg-palette-bars{display:flex;align-items:center;gap:3px}.lg-palette-bars i{display:block;width:22px;height:12px;border-radius:2px;border:1px solid #0003}.lg-custom-colors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}.lg-custom-colors input{width:100%;min-width:0;font-family:ui-monospace,monospace;font-size:.85rem}.lg-palette-area details{min-width:0;padding:8px}.lg-palette-help{line-height:1.35}.lg-concept.on .lg-pick{outline:2px solid var(--accent);outline-offset:2px}
 .hero-artwork{min-width:0;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--surface)}.hero-artwork>h3,.hero-artwork p{margin:0}.hero-artwork textarea{resize:vertical;min-height:95px;max-width:100%}.hero-artwork .row{flex-wrap:wrap;gap:7px}.hero-source{min-width:0;padding:9px;border-radius:9px;border:1px solid var(--line);background:#fff}.brand-compare-preview{min-width:0;background:#f0ede7;border-radius:10px;padding:8px;overflow:hidden}.brand-compare-preview svg{width:100%;height:auto;max-height:48vh}.full-site-toolbar [data-preview-close]{white-space:nowrap}
 .site-start,.site-profile{min-width:0;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}.site-start p,.site-profile p{margin:0}.site-profile img{width:52px;height:52px;object-fit:cover;border-radius:8px}.site-profile input{min-width:0;max-width:100%}
+.site-variant-palette{display:grid;gap:4px;font-size:.78rem}.site-variant-palette i{display:inline-block;width:17px;height:11px;margin-right:3px;border:1px solid #0002;border-radius:3px}.site-artwork-source textarea{width:100%;max-width:100%;min-width:0}.site-artwork-source p{margin:0}.site-artwork-source .row{flex-wrap:wrap}
 </style><script src="studio/core.js"></script><script src="studio/templates.js"></script><script src="studio/apparel.js"></script><script src="studio/planner.js"></script><script src="studio/tools.js"></script><script src="studio/importer.js"></script><script src="studio/pptx.js"></script><script src="studio/prompts.js"></script><script src="studio/creative-briefs.js"></script><script src="studio/buyer-guide.js"></script><script src="studio/html.js"></script><script src="studio/marketplace-kit.js"></script><script src="studio/editor.js"></script><script src="studio/pptx-import.js"></script><script src="studio/ideas.js"></script>
 <script src="studio/paths.js"></script><script src="studio/local-assets.js"></script>
 <script src="studio/logo.js"></script>
@@ -173,13 +174,16 @@ function heroArtworkControls(c){
  <div class="hero-source stack"><b>AI image generation · Gemini</b><p class="small" id="heroGeminiStatus" aria-live="polite">Checking the saved Gemini image model…</p><div class="row"><button type="button" data-action="heroImageSource" data-source="gemini">Review Gemini generation</button><button type="button" data-action="heroGeminiSetup">Gemini settings</button></div><p class="small">Choosing a preset, editing, copying or opening settings does not generate an image. A separate confirmation is required.</p></div>
  <div class="hero-source stack"><b>Stock or upload · no AI</b><div class="row"><button type="button" data-action="heroImageSource" data-source="stock">Search stock / upload photo</button></div></div></section>`;
 }
-function refreshHeroGemini(){
- const slot=$('#heroGeminiStatus');if(!slot)return;
+function getHeroGemini(){
  if(!heroGeminiCheck||Date.now()-heroGeminiCheckedAt>4000){
   heroGeminiCheckedAt=Date.now();
   heroGeminiCheck=fetch('/api/ai/image',{cache:'no-store'}).then(async r=>{const j=await r.json();if(!r.ok||!j.ok)throw Error('provider settings unavailable');return j;}).catch(()=>undefined);
  }
- heroGeminiCheck.then(info=>{
+ return heroGeminiCheck;
+}
+function refreshHeroGemini(){
+ const slot=$('#heroGeminiStatus');if(!slot)return;
+ getHeroGemini().then(info=>{
   if(!slot.isConnected)return;
   const g=info?.providers?.gemini;
   slot.textContent=g?.saved&&g.image?'Saved image model: '+g.image+'.':providerSetupHint(info)+' Copy prompt and stock remain available.';
@@ -211,7 +215,7 @@ function sitePresentationControls(c){return `<details><summary>Navigation, foote
  <div class="stack"><b>Social profiles</b>${siteSocialRows(c).map((item,i)=>`<div class="row"><label class="field"><span>Platform</span><select data-site-social="platform" data-index="${i}">${Object.entries(Studio.siteSocialPlatforms).map(([v,[n]])=>`<option value="${v}" ${item.platform===v?'selected':''}>${n}</option>`).join('')}</select></label><label class="field"><span>Profile URL</span><input type="url" data-site-social="url" data-index="${i}" value="${esc(item.url||'')}"></label><label class="field"><span>Custom label (optional)</span><input data-site-social="label" data-index="${i}" value="${esc(item.label||'')}"></label>${btn('Remove link','siteSocialRemove','','data-index="'+i+'"')}</div>`).join('')}${siteSocialRows(c).length<10?btn('Add social link','siteSocialAdd'):''}<p class="small">No URL means no icon. Links appear on all site pages, without account connection.</p></div></details>`;}
 function portfolioControls(c){return `<label class="field"><span>Hero photo frame</span><select data-config="siteHeroFrame">${[['','Layout default'],['soft','Soft rounded frame'],['abstract','Rounded abstract frame'],['full','Full uncropped image']].map(([v,n])=>`<option value="${v}" ${(c.siteHeroFrame||'')===v?'selected':''}>${n}</option>`).join('')}</select></label>
 ${['gallery','showcase'].includes(c.sitePortfolio)?`<div class="row">${(c.siteGallery||[]).map((p,i)=>btn('Remove sample '+(i+1),'siteGalleryRemove','','data-index="'+i+'"')).join('')}${(c.siteGallery||[]).length<12?btn('Add work sample image','siteGalleryAdd'):''}</div>`:''}`;}
-function siteGalleryAdd(){const c=cfg();photoDialog(p=>{if(cfg()!==c)return;(c.siteGallery||=[]).push(p);saveSoon();render();},{title:'Add work sample image',prompt:'Portfolio work sample for '+c.brand});}
+function siteGalleryAdd(){const c=cfg();siteArtworkPicker(c,{key:'work-sample',title:'Add work sample image',purpose:'work'},p=>{if(cfg()!==c||(c.siteGallery||=[]).length>=12)return;c.siteGallery.push(p);saveSoon();render();});}
 function siteGalleryRemove(b){cfg().siteGallery?.splice(Number(b.dataset.index),1);saveSoon();render();}
 function siteContentControls(c){
  const row=(type,i,key,label,value,area=false)=>`<label class="field"><span>${label}</span>${area?`<textarea data-site-row="${type}" data-site-i="${i}" data-site-key="${key}" rows="2">${esc(value||'')}</textarea>`:`<input data-site-row="${type}" data-site-i="${i}" data-site-key="${key}" value="${esc(value||'')}">`}</label>`;
@@ -567,14 +571,33 @@ function sizeVariantTiles(d){
 function openPage(){let f=selectedFile();if(!f)return;let w=window.open(URL.createObjectURL(new Blob([f.content],{type:f.type==='text/html'?'text/html':'image/svg+xml'})),'_blank','noopener');if(!w)toast('Allow pop-ups to open the full preview')}
 function confirmAction(message,fn){if(window.confirm(message))fn()}
 let visualCandidates=[],visualRound=0,quoteRound=0;
+const SITE_VARIATION_PALETTES=[
+ ['sea-sun','Sea-glass & Sun',['#0e6457','#e8bd46','#f5faf6']],
+ ['ink-cream','Editorial ink & cream',['#4b3228','#9b4f36','#fbf5e9']],
+ ['cool-slate','Cool slate',['#214667','#42718b','#f2f7fa']]
+];
 function openVisualOptions(){
- const c=cfg();
- dialog('Compare design variations',`<div class="stack"><p>No AI request is made. Choose a version before your design changes.</p><label class="field"><span>Instructions (optional)</span><textarea id="visualNotes" maxlength="800" rows="3">${esc(c.customVisualInstruction||'')}</textarea></label><p class="small">Local variations recognise Minimal, Bold, Editorial and format words. Other notes carry into the creative prompt.</p><button class="primary" type="button" data-action="refreshVisualOptions">Show distinct variations</button><div id="visualCandidates" class="grid two"></div></div>`);
+ const c=cfg(),website=HERO_KINDS.includes(c.category);
+ const notes=c.customVisualInstruction??(website?('Create distinct layouts and color palettes for '+c.brand+'. '+(c.category==='portfolio'?'Keep the real portfolio content, portrait and work samples. Do not add a shop.':'Keep the real business content, selected images and supplied product details.')):'');
+ dialog('Compare design variations',`<div class="stack"><p>No AI request is made. Choose a version before your design changes.</p><label class="field"><span>Instructions (optional)</span><textarea id="visualNotes" maxlength="800" rows="3">${esc(notes)}</textarea></label><p class="small">${website?'Preview three layouts and named palettes. Refresh also proposes optional heading copy. Nothing changes until you apply.':'Local variations recognize style and format words. Other notes carry into the creative prompt.'}</p><button class="primary" type="button" data-action="refreshVisualOptions">Show distinct variations</button><div id="visualCandidates" class="grid two"></div></div>`);
  renderVisualOptions();
 }
-function renderVisualOptions(){
- visualCandidates=Studio.visualOptions({...cfg(),aiSocialPlan:null,ideaSeed:(+cfg().ideaSeed||0)+3*(visualRound++)},$('#visualNotes')?.value||'');
- $('#visualCandidates').innerHTML=visualCandidates.map((x,i)=>`<article class="card stack"><b>${esc(x.label)}</b><p class="small">${esc(x.config.direction||'')}</p>${variantPreview(x.config,i,true)}<button type="button" data-action="acceptVisualOption" data-index="${i}">Use this design</button></article>`).join('');
+function websiteVariationHeading(c,i){
+ if(!i)return c.headline;
+ const brand=String(c.brand||'').trim();if(!brand)return c.headline;
+ if(c.category==='portfolio')return i===1?'Meet '+brand:(personalSite(c)?brand+' · Experience and projects':brand+' · Selected work');
+ if(c.category==='business'&&c.siteMarket==='b2c')return i===1?'Discover '+brand:brand+' · Product collection';
+ if(c.category==='business'&&c.siteMarket==='b2b')return i===1?'Work with '+brand:brand+' · Services and inquiries';
+ return i===1?'Discover '+brand:brand+' · An introduction';
+}
+function renderVisualOptions(trigger){
+ const source=cfg(),round=visualRound++,website=HERO_KINDS.includes(source.category),suggestCopy=!!trigger;
+ const options=Studio.visualOptions({...structuredClone(source),aiSocialPlan:null,ideaSeed:(+source.ideaSeed||0)+3*round},$('#visualNotes')?.value||'');
+ visualCandidates=website?options.map((x,i)=>{
+  const [siteTheme,paletteName,swatches]=SITE_VARIATION_PALETTES[(i+round)%SITE_VARIATION_PALETTES.length];
+  return {...x,paletteName,swatches,config:{...x.config,siteTheme,scheme:source.scheme,accent:source.accent,headline:suggestCopy?websiteVariationHeading(source,i):source.headline}};
+ }):options;
+ $('#visualCandidates').innerHTML=visualCandidates.map((x,i)=>`<article class="card stack"><b>${esc(x.label)}</b><p class="small">${esc(x.config.direction||'')}</p>${x.paletteName?`<div class="site-variant-palette"><span>${esc(x.paletteName)}</span><div aria-hidden="true">${x.swatches.map(c=>`<i style="background:${c}"></i>`).join('')}</div></div>`:''}${variantPreview(x.config,i,true)}<button type="button" data-action="acceptVisualOption" data-index="${i}">${website?'Apply this design':'Use this design'}</button></article>`).join('');
  sizeVariantTiles($('#dialog'));
 }
 function acceptVisualOption(b){
@@ -719,12 +742,50 @@ async function siteAI(){
   }
  }catch{if(status.isConnected)status.textContent='Provider settings could not load. Use the free layouts instead.';}
 }
+function siteArtworkPicker(c,options,onPhoto){
+ const {key,title,purpose,slot}=options;
+ const bank=c.siteArtworkDrafts||{};
+ const base=bank[key]||{}, presets=base.prompts||{};
+ let choice=HERO_TREATMENTS.some(([v])=>v===base.style)?base.style:'cinematic';
+ const promptOf=(v)=>typeof presets[v]==='string'?presets[v]:Studio.editorialImageBrief(c,purpose,v==='custom'?'cinematic':v,slot);
+ const set=(v,prompt)=>{
+  bank[key]={style:v,prompts:presets};
+  if(typeof prompt==='string')presets[v]=prompt.slice(0,1400);
+  c.siteArtworkDrafts=bank;saveSoon();
+ };
+ dialog(title,`<div class="stack site-artwork-source"><label class="field"><span>Artwork preset</span><select id="siteAssetStyle">${HERO_TREATMENTS.map(([v,n])=>`<option value="${v}" ${v===choice?'selected':''}>${n}</option>`).join('')}</select></label>
+ <label class="field"><span>Artwork prompt</span><textarea id="siteAssetPrompt" rows="5" maxlength="1400">${esc(promptOf(choice))}</textarea></label>
+ <div class="row"><button type="button" id="siteAssetCopy">Copy prompt (free)</button><a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer">Open Google AI Studio ↗</a></div>
+ <div class="hero-source stack"><b>AI image generation · Gemini</b><p class="small" id="siteAssetStatus" aria-live="polite">Checking saved Gemini settings…</p><div class="row"><button type="button" id="siteAssetGemini">Review Gemini generation</button><button type="button" id="siteAssetSetup">Gemini settings</button></div></div>
+ <div class="hero-source stack"><b>Stock or upload · no AI</b><button type="button" id="siteAssetStock">Search stock / upload photo</button></div>
+ <p class="small">Copying and switching presets are free. Generating an image is a separate confirmed action.</p></div>`);
+ const d=$('#dialog'),f=$('#siteAssetPrompt'),sel=$('#siteAssetStyle'),status=$('#siteAssetStatus');
+ sel.onchange=()=>{const next=sel.value;if(next==='custom'&&typeof presets.custom!=='string')presets.custom=f.value;choice=next;set(choice);f.value=promptOf(choice);};
+ f.oninput=()=>set(choice,f.value);
+ $('#siteAssetCopy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(f.value);toast('Prompt copied. No API request.');}
+  catch{f.focus();f.select();let copied=false;try{copied=document.execCommand('copy')}catch{}toast(copied?'Prompt copied.':'Prompt selected. Use your browser’s Copy action.');}
+ };
+ function open(stock){
+  if(cfg()!==c)return;
+  const prompt=f.value;d.close();
+  photoDialog(onPhoto,{title:title+(stock?' · stock and upload':' · Gemini'),noAI:stock,generationOnly:!stock,openAI:!stock,providerOnly:'gemini',transparent:false,prompt});
+ }
+ $('#siteAssetGemini').onclick=()=>open(false);
+ $('#siteAssetStock').onclick=()=>open(true);
+ $('#siteAssetSetup').onclick=()=>{d.close();heroGeminiSetup();};
+ getHeroGemini().then(j=>{
+  if(!status.isConnected)return;
+  const g=j?.providers?.gemini;
+  status.textContent=g?.saved&&g.image?'Saved image model: '+g.image+'.':providerSetupHint(j);
+ });
+}
 function siteAboutImage(){
- const c=cfg(); photoDialog(p=>{if(cfg()!==c)return;c.siteAboutPhoto=p;c.siteAboutMode='';saveSoon();render();toast('About image updated.');},{title:'About image',openAI:true,transparent:false,brief:style=>Studio.editorialImageBrief(c,'about',style)});
+ const c=cfg();siteArtworkPicker(c,{key:'about',title:'About image',purpose:'about'},p=>{if(cfg()!==c)return;c.siteAboutPhoto=p;c.siteAboutMode='';saveSoon();render();toast('About image updated.');});
 }
 function siteProductImage(){
  const c=cfg();
- photoDialog(p=>{
+ siteArtworkPicker(c,{key:'featured-product',title:'Featured product image',purpose:'product',slot:c.products?.[0]},p=>{
    if(cfg()!==c)return;
    if(Array.isArray(c.products)&&c.products.length){c.products[0]={...c.products[0],photo:p};}
    else {
@@ -737,7 +798,7 @@ function siteProductImage(){
       if(old){const newImg=page.createElement('img');newImg.src=p.src;newImg.alt='Featured product';old.replaceWith(newImg);c.edits[k]='<!doctype html>'+page.documentElement.outerHTML;}
    }
    save();render();toast('Featured product image updated.');
- },{title:'Featured product image',openAI:true,transparent:false,brief:style=>Studio.editorialImageBrief(c,'product',style,c.products?.[0])});
+ });
 }
 function siteLogoRemove(){cfg().siteLogo=null;save();render();toast('Website logo removed; brand name kept.');}
 function siteRowArray(c,kind){return kind==='faq'?(c.siteFaqs||=[]):(c.products||=[]);}
@@ -751,7 +812,7 @@ function reopenSiteDetails(kind){const title=kind==='faq'?'FAQ: add your own que
 function siteRowRemove(b){const kind=b.dataset.kind;if(!['faq','product'].includes(kind))return;siteRowArray(cfg(),kind).splice(Number(b.dataset.index),1);siteCartFragment='';saveSoon();render();reopenSiteDetails(kind);}
 function siteRowPhotoRemove(b){const c=cfg(),p=c.products?.[Number(b.dataset.index)];if(!p)return;delete p.photo;saveSoon();render();reopenSiteDetails('product');}
 function siteRowPhoto(b){const c=cfg(),i=Number(b.dataset.index),p=c.products?.[i];if(!p)return;
- photoDialog(photo=>{if(cfg()!==c||c.products[i]!==p)return;p.photo=photo;saveSoon();render();reopenSiteDetails('product');},{title:'Product image',openAI:true,transparent:false,brief:style=>Studio.editorialImageBrief(c,'product',style,p)});
+ siteArtworkPicker(c,{key:'product-'+i,title:'Product image',purpose:'product',slot:p},photo=>{if(cfg()!==c||c.products[i]!==p)return;p.photo=photo;saveSoon();render();reopenSiteDetails('product');});
 }
 const marketRules=SDMarketplace.rules;
 function marketCopyData(c,platform,mode){return SDMarketplace.copy(c,platform,mode);}
