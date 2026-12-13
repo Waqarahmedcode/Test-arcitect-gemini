@@ -5,6 +5,18 @@
   const originalBrief=S.editorialImageBrief;
   const plans=[
     {
+      id:'builders-development',source:'real-estate',coverSource:'real-estate',type:'business',art:'estate',
+      title:'Builders & Development',label:'Real estate · residential development',description:'A residential developer site with projects, plans and specifications, and a buyer enquiry path.',
+      theme:'ink-cream',family:'editorial',finish:'solid',button:'raised-outline',variant:0,
+      brand:'Your development company',headline:'A clearer view of your next home.',intro:'Introduce your residential developments and explain how buyers can request verified plans, specifications and updates.',
+      eyebrow:'Residential development',heading:'What buyers can review',nav:'Projects',
+      entries:[['Residential projects','Show developments you have permission to feature. Clearly label concepts, active projects and completed work.'],['Floor plans','Provide approved layouts and explain how buyers can request current plan files.'],['Materials and specifications','Share confirmed materials, finishes and scope. Distinguish optional items from standard inclusions.']],
+      pages:[['development-projects','Projects','This starter does not include project listings. Add only authorised project names, locations, and photos or clearly labeled architectural renderings. Confirm the current project stage before showing it.'],['plans-and-specifications','Plans and specifications','Add verified floor plans, measurements, inclusion lists and finish schedules. Label the version and date. Remove this draft text before publishing.'],['buyer-enquiries','Buyer enquiries','Explain how to request current project information or arrange a conversation. Add a verified contact method and only promise response times or viewings you can offer.']],
+      order:['hero','b2b-links','features','about','faq','quotes','cta'],
+      linkTitle:'Plan your next step',linkNote:'Review project information, check plans and specifications, then ask about the details that matter to you.',
+      prompt:'Original concept study for a residential development company: clean miniature architectural model, neutral building materials and readable daylight. Label conceptual previews as illustrations. Do not imply an actual project, location, landmarks, price, availability, delivery date, awards or endorsements.'
+    },
+    {
       id:'corporate-services',source:'amber-bento-studio',coverSource:'amber-bento-studio',type:'business',art:'tiles',
       title:'Corporate Services',label:'B2B · capability and process',description:'An editorial capability overview, service areas and a practical procurement path.',
       theme:'ink-cream',family:'editorial',finish:'solid',button:'quiet',variant:0,
@@ -58,7 +70,7 @@
       category:p.type,siteStarter:id,siteVisualSample:id,siteMarket:'b2b',...(p.type==='landing'?{siteKitNiche:'lead'}:{}),
       brand:p.brand,headline:p.headline,description:p.intro,audience:p.eyebrow,email:'',cta:p.type==='landing'?'Start an inquiry':'Send an inquiry',
       siteTheme:p.theme,siteLayoutFamily:p.family,siteCardFinish:p.finish,siteButtonLook:p.button,style:'Editorial',variant:p.variant,
-      siteDesignDirection:p.type==='business'?'studio-editorial':'',siteVisualNiche:p.id==='property-advisory'?'real-estate':'services',
+      siteDesignDirection:p.type==='business'?'studio-editorial':'',siteVisualNiche:['property-advisory','builders-development'].includes(p.id)?'real-estate':'services',
       siteAboutMode:'none',siteLegalDrafts:'hide',siteCommerce:'',siteOrderStyle:'',
       entries:p.entries.map(([title,detail])=>({title,detail})),
       siteCustomPages:p.pages.map(([slug,title,content])=>({slug,title,content})),
