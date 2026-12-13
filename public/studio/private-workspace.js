@@ -1,8 +1,8 @@
 (()=>{
 'use strict';
-const endpoint='/api/ai/image?workspace=1',mark='signaldesk.cloud-workspace-revision.v1',max=3_300_000;
-async function request(copy=false,payload){
- const res=await fetch(endpoint+(copy?'&copy=1':''),{method:payload?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:payload?{'content-type':'application/json'}:undefined,body:payload});
+const endpoint='/api/ai/image?workspace=1',mark='signaldesk.cloud-workspace-revision.v1',max=3_300_000,chunkSize=1_800_000,maxWorkspace=32*1024*1024;
+async function request(copy=false,payload,extra=''){
+ const res=await fetch(endpoint+(copy?'&copy=1':'')+extra,{method:payload?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:payload?{'content-type':'application/json'}:undefined,body:payload});
  let j;try{j=await res.json();}catch{throw Error('Private cloud storage is not reachable. Local work has not changed.');}
  if(!res.ok||!j.ok){const e=Error(j.error?.message||'Private cloud request failed.');e.http=res.status;throw e;}
  return j;
@@ -35,9 +35,21 @@ async function mount(root,getLocal,restoreLocal){
   if(!window.confirm('Save your projects, history and current draft to your private Signal Desk cloud workspace? API keys are not included.'))return;
   busy(true);say('Saving private cloud copy…');
   try{
-   const body=JSON.stringify({expectedRevision:cloudRev,workspace:getLocal()});
-   if(new Blob([body]).size>max)throw Error('This workspace is too large for cloud save. Export a workspace JSON backup or reduce the image sizes.');
-   const j=await request(false,body);busy(false);keepRevision(j.revision);describe(j);say('Saved to your private cloud'+(j.updated?' · '+stamp(j.updated):'')+'. Your device copy is still here.');
+   const workspace=getLocal(),body=JSON.stringify({expectedRevision:cloudRev,workspace});
+   let j;
+   if(new Blob([body]).size<=max)j=await request(false,body);
+   else{
+    const bytes=new TextEncoder().encode(JSON.stringify(workspace));
+    if(bytes.length>maxWorkspace)throw Error('This workspace exceeds the 32 MiB cloud-copy limit. Your local work is unchanged. Export workspace JSON as a backup.');
+    const upload=crypto.randomUUID(),parts=Math.ceil(bytes.length/chunkSize);
+    for(let i=0;i<parts;i++){
+      say('Saving private cloud copy · part '+(i+1)+' of '+parts);
+      const sub=bytes.subarray(i*chunkSize,(i+1)*chunkSize);let binary='';
+      for(let offset=0;offset<sub.length;offset+=16384)binary+=String.fromCharCode(...sub.subarray(offset,offset+16384));
+      await request(false,JSON.stringify({action:'part',expectedRevision:cloudRev,upload,part:i,data:btoa(binary)}));
+    }
+    j=await request(false,JSON.stringify({action:'commit',expectedRevision:cloudRev,upload,parts,size:bytes.length}));
+   }busy(false);keepRevision(j.revision);describe(j);say('Saved to your private cloud'+(j.updated?' · '+stamp(j.updated):'')+'. Your device copy is still here.');
   }catch(e){busy(false);say(e.message);if(e.http===409)save.disabled=true;}
  };
  restore.onclick=async()=>{
@@ -46,7 +58,21 @@ async function mount(root,getLocal,restoreLocal){
   busy(true);say('Opening the private cloud copy…');const before=JSON.stringify(getLocal());
   try{
    const j=await request(true);
-   if(!j.workspace||!j.revision)throw Error('No cloud copy is available.');
+   if(!j.revision)throw Error('No cloud copy is available.');
+   if(j.parts){
+    if(!Number.isInteger(j.size)||j.size<1||j.size>maxWorkspace||j.parts!==Math.ceil(j.size/chunkSize))throw Error('Invalid cloud copy size.');
+    const bytes=new Uint8Array(j.size);let offset=0;
+    for(let i=0;i<j.parts;i++){
+      say('Opening private cloud copy · part '+(i+1)+' of '+j.parts);
+      const part=await request(false,undefined,'&part='+i+'&revision='+j.revision);
+      if(part.part!==i||part.revision!==j.revision||typeof part.data!=='string')throw Error('The cloud copy changed. Local work was kept.');
+      const bin=atob(part.data);if(bin.length!==Math.min(chunkSize,bytes.length-offset))throw Error('The cloud copy is incomplete. Local work was kept.');
+      for(let k=0;k<bin.length;k++)bytes[offset++]=bin.charCodeAt(k);
+    }
+    if(offset!==bytes.length)throw Error('The cloud copy is incomplete. Local work was kept.');
+    j.workspace=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+   }
+   if(!j.workspace)throw Error('No cloud copy is available.');
    if(before!==JSON.stringify(getLocal()))throw Error('This browser changed while the cloud copy was loading. Nothing was replaced.');
    if(!restoreLocal(j.workspace))throw Error('The cloud copy did not match this app’s workspace format. Local work was kept.');
    keepRevision(j.revision);busy(false);describe(j);say('Cloud copy opened in this browser.');
