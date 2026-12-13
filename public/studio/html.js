@@ -127,6 +127,8 @@
     const socials=Array.isArray(c.siteSocial)?c.siteSocial:[{platform:'instagram',url:c.siteInstagram},{platform:'linkedin',url:c.siteLinkedIn},{platform:'behance',url:c.siteBehance}];
     const socialLinks=socials.slice(0,10).flatMap(({platform,url,label}={})=>{try{const u=new URL(String(url||'')),p=Object.hasOwn(socialPlatforms,platform)?socialPlatforms[platform]:socialPlatforms.custom;return u.protocol==='https:'&&!u.username&&!u.password&&u.hostname.includes('.')?[[platform==='custom'?String(label||p[0]).slice(0,40):p[0],p[1],u.href]]:[];}catch{return [];}}).filter((x,i,xs)=>xs.findIndex(y=>x[2]===y[2])===i);
     const footerStyle=((c.category==='business'&&c.siteMarket!=='b2c')||b2bPlan)&&['compact','contrast'].includes(c.siteFooterStyle)?c.siteFooterStyle:'';
+    const b2bComposition=(c.siteMarket==='b2b'||b2bPlan)&&['magazine','corporate','cinematic'].includes(c.siteB2BComposition)?c.siteB2BComposition:'';
+    const b2bCardShape=['soft','square','cut'].includes(c.siteMotif)?c.siteMotif:'';
     const b2bHeroSide=(c.siteMarket==='b2b'||b2bPlan)&&['text-left','image-left'].includes(c.siteB2BHeroSide)?c.siteB2BHeroSide:'';
     const navMode=['hamburger','wrap'].includes(c.siteNavMode)?c.siteNavMode:'wrap';
     const realMail=raw=>{const a=String(raw||'').trim().slice(0,120);return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)&&!/@(?:example\.(?:com|org|net)|[^.]+\.example)$/i.test(a)?a:'';};
@@ -485,7 +487,52 @@ nav ul a.on{opacity:1;color:var(--p)}
       .site-b2b-refined #features .card{padding:13px}
       .site-b2b-refined #features .service-card-media{max-height:132px}
     }
-</style><style id="site-visual-theme">${theme}${imageEdges||''}${gradientCss}${nightTheme}${headerTheme}</style></head><body class="site-fluid ${b2bHeroSide?'site-b2b-hero-'+b2bHeroSide+' ':''}${b2bRefined?'site-b2b-refined ':''}${layoutFamily?'site-layout site-layout-family-'+layoutFamily:''} portfolio-look-${portfolioLook||'default'} ${role?`site-role site-role-${starter?.role||"custom"} site-role-layout-${v}`:''} site-starter-${starter?.id||'none'} site-direction-${directionId} site-shop-${shop?.key||'none'} site-card-finish-${cardFinish} hero-focal-${heroFocus} site-button-${['gloss','clay','quiet','liquid-glass','raised-outline'].includes(c.siteButtonLook)?c.siteButtonLook:'default'} site-portrait-grid-${portfolio&&['portrait','uncropped'].includes(c.sitePortraitGrid)?c.sitePortraitGrid:'default'} site-menu-font-${menuType} site-card-size-${compactCards?'compact':'regular'} hero-frame-${heroFrame||'default'} site-shape-${shape} site-depth-${c.siteCardDepth==='raised'?'raised':c.siteCardDepth==='flat'?'flat':'lite'}">`;
+.site-fluid:is(.site-b2b-refined,.site-b2b-composition) #features>.wrap>.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;overflow:visible;margin-top:18px;padding:0;align-items:stretch}
+.site-fluid:is(.site-b2b-refined,.site-b2b-composition) #features .grid>.card{grid-column:auto;grid-row:auto;min-width:0;display:flex;flex-direction:column;align-content:start;padding:clamp(12px,1.45vw,18px);border-radius:12px;text-align:left}
+.site-fluid:is(.site-b2b-refined,.site-b2b-composition) #features .grid>.card h3{font-size:clamp(1.03rem,1.45vw,1.27rem);line-height:1.2;margin:6px 0}
+.site-fluid:is(.site-b2b-refined,.site-b2b-composition) #features .grid>.card p{font-size:.91rem;margin:0}
+.site-fluid:is(.site-b2b-refined,.site-b2b-composition) #features .service-card-media{height:clamp(85px,11vw,132px);aspect-ratio:auto;margin:0 0 8px;border-radius:8px}
+.site-fluid:is(.site-b2b-refined,.site-b2b-composition) #features .card:has(.service-card-media)>.badge{display:none}
+.site-fluid:is(.site-b2b-refined,.site-b2b-composition).sd-b2b-shape-square #features .grid>.card{border-radius:2px}
+.site-fluid:is(.site-b2b-refined,.site-b2b-composition).sd-b2b-shape-soft #features .grid>.card{border-radius:22px}
+.site-fluid:is(.site-b2b-refined,.site-b2b-composition).sd-b2b-shape-cut #features .grid>.card{border-radius:20px 2px 20px 2px}
+.site-fluid .sd-b2b-hero{box-sizing:border-box;display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,4vw,54px);padding:clamp(24px,5vw,65px) 0}
+.site-fluid .sd-b2b-hero .hero-media{min-height:0;grid-area:auto;aspect-ratio:3/2}
+.site-fluid .sd-b2b-hero .sd-b2b-copy{position:relative;min-width:0;grid-area:auto;z-index:1}
+.site-fluid .sd-b2b-hero h1{font-size:clamp(2.6rem,6.1vw,6.25rem);line-height:.99;max-width:13ch;overflow-wrap:anywhere}
+.site-fluid .sd-b2b-hero p{max-width:51ch}
+.site-fluid .sd-b2b-hero .actions{gap:8px;flex-wrap:wrap}
+.site-fluid.sd-b2b-magazine .sd-b2b-hero{grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);align-items:end;border-bottom:1px solid var(--line)}
+.site-fluid.sd-b2b-magazine .sd-b2b-hero h1{font-family:Georgia,serif;font-weight:500;letter-spacing:-.055em}
+.site-fluid.sd-b2b-magazine .sd-b2b-hero .hero-media{border-radius:32px 4px 32px 4px}
+.site-fluid.sd-b2b-magazine .site-nav{border-bottom:2px solid var(--p)}
+.site-fluid.sd-b2b-corporate .sd-b2b-hero{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+.site-fluid.sd-b2b-corporate .sd-b2b-hero h1{font-family:var(--b);font-size:clamp(2.5rem,5vw,5rem);font-weight:750}
+.site-fluid.sd-b2b-corporate .site-nav .brand{letter-spacing:-.035em}
+.site-fluid.sd-b2b-cinematic .sd-b2b-hero{isolation:isolate;position:relative;display:flex;min-height:clamp(380px,44vw,590px);margin-block:clamp(15px,3vw,35px);padding:clamp(24px,5.5vw,76px);overflow:hidden;border-radius:16px;background:#101c24;color:#fff}
+.site-fluid.sd-b2b-cinematic .sd-b2b-hero .hero-media{position:absolute;inset:0;width:100%;height:100%;max-width:none;border-radius:0;z-index:-2}
+.site-fluid.sd-b2b-cinematic .sd-b2b-hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#071119f7 0%,#0a1520d9 35%,#0b172366 64%,transparent 95%);pointer-events:none}
+.site-fluid.sd-b2b-cinematic .sd-b2b-hero :is(.eyebrow,h1,p){color:#fff}
+.site-fluid.sd-b2b-cinematic .sd-b2b-hero .btn.ghost{border-color:#fff9;color:#fff;background:#101c2499}
+.site-fluid.sd-b2b-cinematic .site-nav{border-bottom:3px solid var(--p)}
+.site-fluid .sd-b2b-hero.no-hero-media{display:block;min-height:0}
+.site-fluid .sd-b2b-page-art{display:block;width:100%;max-height:350px;object-fit:cover;border-radius:14px;margin:0 0 18px}
+@media(min-width:781px){
+.site-fluid.sd-b2b-magazine:not(.site-b2b-hero-text-left) .sd-b2b-hero{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+.site-fluid.sd-b2b-magazine:not(.site-b2b-hero-text-left) .sd-b2b-hero>.hero-media{grid-column:1;grid-row:1}
+.site-fluid.sd-b2b-magazine:not(.site-b2b-hero-text-left) .sd-b2b-copy{grid-column:2;grid-row:1}
+.site-fluid:is(.sd-b2b-magazine,.sd-b2b-corporate).site-b2b-hero-image-left .sd-b2b-hero>.hero-media{grid-column:1;grid-row:1}
+.site-fluid:is(.sd-b2b-magazine,.sd-b2b-corporate).site-b2b-hero-image-left .sd-b2b-copy{grid-column:2;grid-row:1}
+}
+@media(max-width:780px){
+.site-fluid:is(.sd-b2b-magazine,.sd-b2b-corporate) .sd-b2b-hero{grid-template-columns:minmax(0,1fr)}
+.site-fluid:is(.site-b2b-refined,.site-b2b-composition) #features>.wrap>.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.site-fluid.sd-b2b-cinematic .sd-b2b-hero{min-height:360px}
+.site-fluid.sd-b2b-cinematic .sd-b2b-hero::after{background:linear-gradient(90deg,#071119ef,#0a1520aa 64%,#0b17236b)}
+.site-fluid .sd-b2b-hero h1{font-size:clamp(2.1rem,8vw,3.6rem)}
+}
+@media(max-width:319px){.site-fluid:is(.site-b2b-refined,.site-b2b-composition) #features>.wrap>.grid{grid-template-columns:minmax(0,1fr)}}
+</style><style id="site-visual-theme">${theme}${imageEdges||''}${gradientCss}${nightTheme}${headerTheme}</style></head><body class="site-fluid ${b2bComposition?'site-b2b-composition sd-b2b-'+b2bComposition+' ':''}${b2bCardShape?'sd-b2b-shape-'+b2bCardShape+' ':''}${b2bHeroSide?'site-b2b-hero-'+b2bHeroSide+' ':''}${b2bRefined?'site-b2b-refined ':''}${layoutFamily?'site-layout site-layout-family-'+layoutFamily:''} portfolio-look-${portfolioLook||'default'} ${role?`site-role site-role-${starter?.role||"custom"} site-role-layout-${v}`:''} site-starter-${starter?.id||'none'} site-direction-${directionId} site-shop-${shop?.key||'none'} site-card-finish-${cardFinish} hero-focal-${heroFocus} site-button-${['gloss','clay','quiet','liquid-glass','raised-outline'].includes(c.siteButtonLook)?c.siteButtonLook:'default'} site-portrait-grid-${portfolio&&['portrait','uncropped'].includes(c.sitePortraitGrid)?c.sitePortraitGrid:'default'} site-menu-font-${menuType} site-card-size-${compactCards?'compact':'regular'} hero-frame-${heroFrame||'default'} site-shape-${shape} site-depth-${c.siteCardDepth==='raised'?'raised':c.siteCardDepth==='flat'?'flat':'lite'}">`;
     const layout=['split','centered','catalog'][v];
     const navLinks=[['index.html','Home'],['about.html','About'],...(role?[['work.html',role.page]]:b2bPlan?[['index.html#features',b2bPlan.nav]]:storefrontLink?[['index.html#shop',shop?.nav||'Shop']]:b2b||portfolio||lead?[['index.html#features',personal?'Experience':portfolio&&portfolioMode!=='freelance'?'Work':lead?'Benefits':'Services']]:[['index.html#features','Features']]),['contact.html','Contact'],...(commerce?[['cart.html','Cart'],...(page==='checkout'?[['checkout.html','Checkout']]:[])]:[]),...(c.siteDetails==='show'?[['index.html#features','Details']]:[]),...customPages.map(p=>[p.file,p.title])];
     const linkMarkup=(h,t)=>{const active=openCustom?.file===h||Object.hasOwn({index:'index.html',about:'about.html',contact:'contact.html',work:'work.html',cart:'cart.html',checkout:'checkout.html'},page)&&({index:'index.html',about:'about.html',contact:'contact.html',work:'work.html',cart:'cart.html',checkout:'checkout.html'}[page]===h);return `<a href="${h}"${active?' class="on" aria-current="page"':''}>${esc(t)}</a>`;};
@@ -508,8 +555,9 @@ nav ul a.on{opacity:1;color:var(--p)}
     const contactList = `<ul class="info"><li>${iconSvg('mail', pal.p, pal.a, pal.s)}<a href="mailto:${mail}">${mail}</a></li><li>${iconSvg('phone', pal.p, pal.a, pal.s)}+1 (555) 010-2030</li><li>${iconSvg('pin', pal.p, pal.a, pal.s)}Studio 4, Market Street</li></ul>`;
     const form = `<form class="card" action="mailto:${mail}" method="post" enctype="text/plain"><label>Your name<input name="name" autocomplete="name" required></label><label>Email address<input name="email" type="email" autocomplete="email" required></label><label>Message<textarea name="message" required></textarea></label><button class="btn" type="submit">Send message</button></form>`;
     if(openCustom){
+      const customArt=c.siteFeatureMedia==='show'?S.b2bCardArtwork?.(c,openCustom.slug==='freight-and-warehousing'?1:openCustom.slug==='shipment-enquiries'?2:-1):null;
       const paragraphs=openCustom.content.split(/\n\s*\n/).map(text=>`<p>${esc(text)}</p>`).join('');
-      return head(openCustom.title+' | '+c.brand)+nav+`<main class="wrap site-custom-page"><header class="page-hero"><h1>${esc(openCustom.title)}</h1></header><section class="site-custom-content" aria-label="${esc(openCustom.title)}">${paragraphs}</section></main>`+footer;
+      return head(openCustom.title+' | '+c.brand)+nav+`<main class="wrap site-custom-page"><header class="page-hero"><h1>${esc(openCustom.title)}</h1></header><section class="site-custom-content" aria-label="${esc(openCustom.title)}">${customArt?img(customArt,'sd-b2b-page-art',customArt.label):''}${paragraphs}</section></main>`+footer;
     }
     if(page==='privacy'||page==='terms'){
       const name=page==='privacy'?'Privacy notice':'Terms of use';
@@ -599,7 +647,7 @@ ${b2b||b2c?'':`<section><div class="wrap"><div class="eyebrow">Team</div><h2>The
       const heroMedia=showHero?portraitGrid?`<div class="hero-media portrait-grid"${personal?' data-personal-hero=""':''}>${photo?img(photo,'portrait-user-photo',c.brand||'Portfolio photo'):''}${String(c.sitePortraitLabel??'Portfolio').trim()?`<span class="portrait-grid-label">${esc(String(c.sitePortraitLabel??'Portfolio').slice(0,64))}</span>`:''}</div>`:`<div class="hero-media"${personal?' data-personal-hero=""':''}>${photo?img(photo,personal?(c.siteProfilePhoto?'profile-photo':'portfolio-artwork'):'',personal?(c.siteProfilePhoto?'Photo of '+c.brand:'Portfolio artwork'):c.headline):coverArt()}</div>`:'';
       const actual=c.products?.[0], picked=actual?.name||c.brand, pickedPrice=actual?.price||price;
       const call=productDestination(c,picked), catalogPreview=!showcase&&!portfolio&&!b2b&&pickedPrice?`<div class="catalog-product"><div><strong>${esc(picked)}</strong><br>${esc(pickedPrice)}</div><a class="btn" href="${esc(call.href)}">${esc(call.label)}</a></div>`:'';
-      parts.hero = heroOverlay?`<header class="wrap hero hero-overlay${poster?' editorial-poster':''}" id="top">${heroMedia}<div class="overlay-copy">${copy}</div></header>`:poster
+      parts.hero = b2bComposition?`<header class="wrap hero sd-b2b-hero${showHero?'':' no-hero-media'}" id="top"><div class="sd-b2b-copy">${copy}</div>${heroMedia}</header>`:heroOverlay?`<header class="wrap hero hero-overlay${poster?' editorial-poster':''}" id="top">${heroMedia}<div class="overlay-copy">${copy}</div></header>`:poster
         ? `<header class="wrap hero editorial-poster hero-poster-grid${showHero?'':' no-hero-media'}" id="top"><div class="poster-lead">${intro}</div>${heroMedia}<div class="poster-details">${details}${catalogPreview&&!price?catalogPreview:''}</div></header>`
         : v===1
         ? `<header class="wrap hero${showHero?'':' no-hero-media'} hero-editorial" id="top">${heroMedia}<div class="editorial-intro">${copy}</div></header>`
@@ -611,6 +659,8 @@ ${b2b||b2c?'':`<section><div class="wrap"><div class="eyebrow">Team</div><h2>The
         if(!((c.category==='business'&&c.siteMarket!=='b2c')||b2bPlan)||c.siteFeatureMedia!=='show')return '';
         const custom=c.siteGallery?.[i];
         if(custom?.src)return img(custom,'service-card-media',custom.label||entries[i]?.title||'Service image');
+        const nicheSample=S.b2bCardArtwork?.(c,i);
+        if(nicheSample&&nicheSample.src!==photo?.src&&nicheSample.src!==sampleCover?.src)return img(nicheSample,'service-card-media',nicheSample.label);
         if(i!==0||!b2bRefined)return '';
         const choice={'creative-agency':'gallery','property-advisory':'real-estate','builders-development':'courtyard-bento'}[b2bPlan?.id];
         const sample=choice?S.siteStarterCover?.({...c,siteStarter:choice,siteVisualSample:choice}):null;
