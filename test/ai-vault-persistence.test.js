@@ -23,7 +23,7 @@ test('normal revisions keep key and selected models; blank-key model change keep
   const selected=catalog.gemini.text[1].id;
   const revised=saveCookie(browser,'gemini',{key:'',image,text:selected});
   assert.equal(load(req(pair(revised)),'gemini').key,sample);
-  const out=await settingsGet(req(pair(revised))).text();
+  const out=await (await settingsGet(req(pair(revised)))).text();
   assert.ok(!out.includes(sample));assert.equal(JSON.parse(out).providers.gemini.text,selected);
   assert.equal(load(req(pair(revised),'https://other.example','https://other.example'),'gemini'),null);
   const rejected=await settingsPost(req(pair(revised),'https://other.example'),{action:'renew',provider:'gemini'});

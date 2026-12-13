@@ -1,11 +1,12 @@
 import { HttpError, errorResponse, json } from '../../lib/canva.js';
-import { assertBrowserOrigin, assertProvider, assertModel, input, load } from '../../lib/ai-connectors.js';
+import { assertBrowserOrigin, assertProvider, assertModel, input } from '../../lib/ai-connectors.js';
 
+import { resolveSaved } from '../../lib/ai-owner-vault.js';
 import { settingsGet, settingsPost } from '../../lib/ai-settings.js';
 export function GET(request) { return settingsGet(request); }
 const topics={general:'general audience',it:'software and IT teams',engineering:'engineers',healthcare:'healthcare workers',students:'students',workplace:'workplace teams',gym:'gym and fitness',wellness:'health and wellbeing without medical claims',lifestyle:'everyday lifestyle'};
 async function quoteIdeas(request,data){
-  const provider=assertProvider(data.provider),saved=load(request,provider);
+  const provider=assertProvider(data.provider),saved=await resolveSaved(request,provider);
   if(!saved)throw new HttpError(503,'ai_not_configured','Save a provider key first.');
   if(data.confirmed!==true||data.model!==saved.text)throw new HttpError(409,'confirmation_required','Confirm one potentially billed writing request.');
   const model=assertModel(provider,'text',saved.text),topic=Object.hasOwn(topics,data.sector)?topics[data.sector]:topics.general;
@@ -28,7 +29,7 @@ const conceptSurfaces=['flat','outline','depth','light-frame'];
 const conceptColor=/^#[0-9a-f]{6}$/i;
 function cleanLabel(v,n) { return typeof v==='string'?v.trim().replace(/[<>\r\n]/g,'').slice(0,n):''; }
 async function socialIdeas(request,data){
-  const provider=assertProvider(data.provider),saved=load(request,provider);
+  const provider=assertProvider(data.provider),saved=await resolveSaved(request,provider);
   if(!saved)throw new HttpError(503,'ai_not_configured','Save a provider key first.');
   if(data.confirmed!==true||data.model!==saved.text)throw new HttpError(409,'confirmation_required','Confirm one potentially billed design request.');
   const model=assertModel(provider,'text',saved.text);
@@ -56,7 +57,7 @@ async function socialIdeas(request,data){
 const logoForms=['open-corner','off-center-mark','linear-signature','round-seal','top-notch','split-brackets'];
 const logoStyles=['Minimal','Bold','Editorial','Geometric','Vintage','Premium'];
 async function logoIdeas(request,data){
- const provider=assertProvider(data.provider),saved=load(request,provider);
+ const provider=assertProvider(data.provider),saved=await resolveSaved(request,provider);
  if(!saved)throw new HttpError(503,'ai_not_configured','Save a provider key first.');
  if(data.confirmed!==true||data.model!==saved.text)throw new HttpError(409,'confirmation_required','Confirm one potentially billed logo request.');
  const model=assertModel(provider,'text',saved.text);
@@ -81,7 +82,7 @@ async function logoIdeas(request,data){
 const siteFamilies=['split','editorial','catalog'];
 const siteMotifs=['soft','square','cut'];
 async function websiteIdeas(request,data){
- const provider=assertProvider(data.provider),saved=load(request,provider);
+ const provider=assertProvider(data.provider),saved=await resolveSaved(request,provider);
  if(!saved)throw new HttpError(503,'ai_not_configured','Save a provider key first.');
  if(data.confirmed!==true||data.model!==saved.text)throw new HttpError(409,'confirmation_required','Confirm one potentially billed website design request.');
  const model=assertModel(provider,'text',saved.text);
@@ -113,7 +114,7 @@ export async function POST(request) {
     if(data.action==='quoteIdeas')return await quoteIdeas(request,data);
     if (Object.hasOwn(data,'action')) return await settingsPost(request,data);
     const provider=assertProvider(data.provider);
-    const saved=load(request,provider);
+    const saved=await resolveSaved(request,provider);
     if (!saved) throw new HttpError(503,'ai_not_configured','Save a provider key in Settings → Creative APIs.');
     if (data.confirmed !== true || data.model !== saved.image) {
       throw new HttpError(409,'confirmation_required','Review this model and confirm one potentially billed image.');
