@@ -84,7 +84,7 @@
 .site-start,.site-profile{min-width:0;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}.site-start p,.site-profile p{margin:0}.site-profile img{width:52px;height:52px;object-fit:cover;border-radius:8px}.site-profile input{min-width:0;max-width:100%}
 .site-variant-palette{display:grid;gap:4px;font-size:.78rem}.site-variant-palette i{display:inline-block;width:17px;height:11px;margin-right:3px;border:1px solid #0002;border-radius:3px}.site-artwork-source textarea{width:100%;max-width:100%;min-width:0}.site-artwork-source p{margin:0}.site-artwork-source .row{flex-wrap:wrap}
 .site-direction-control{padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--surface);min-width:0}.site-direction-control p,.hero-direct-upload span{margin:0}.hero-direct-upload input{max-width:100%;min-width:0}
-</style><script src="studio/core.js"></script><script src="studio/templates.js"></script><script src="studio/apparel.js"></script><script src="studio/planner.js"></script><script src="studio/tools.js"></script><script src="studio/importer.js"></script><script src="studio/pptx.js"></script><script src="studio/prompts.js"></script><script src="studio/creative-briefs.js"></script><script src="studio/buyer-guide.js"></script><script src="studio/website-starters.js"></script><script src="studio/html.js"></script><script src="studio/marketplace-kit.js"></script><script src="studio/editor.js"></script><script src="studio/pptx-import.js"></script><script src="studio/ideas.js"></script>
+</style><script src="studio/core.js"></script><script src="studio/templates.js"></script><script src="studio/apparel.js"></script><script src="studio/planner.js"></script><script src="studio/tools.js"></script><script src="studio/importer.js"></script><script src="studio/pptx.js"></script><script src="studio/prompts.js"></script><script src="studio/creative-briefs.js"></script><script src="studio/buyer-guide.js"></script><script src="studio/website-starters.js"></script><script src="studio/website-starter-finishes.js"></script><script src="studio/html.js"></script><script src="studio/marketplace-kit.js"></script><script src="studio/editor.js"></script><script src="studio/pptx-import.js"></script><script src="studio/ideas.js"></script>
 <script src="studio/paths.js"></script><script src="studio/local-assets.js"></script>
 <script src="studio/logo.js"></script>
 <script src="studio/stationery.js"></script>
@@ -340,7 +340,7 @@ function heroGeminiSetup(){
 }
 function heroImageSource(b){creativeImage(heroArtworkPrompt(cfg()),b?.dataset.source||'gemini');}
 function legacySiteLayoutButtons(c){return `<div class="row site-layout-actions">${['Split cover','Wide image-first cover',c.category==='portfolio'?'Compact editorial':c.siteMarket==='b2b'?'Compact service cover':'Product-first catalog'].map((n,i)=>`<button type="button" data-action="siteLayout" data-index="${i}" aria-pressed="${(+c.variant||0)===i}">${n}</button>`).join('')}</div><div class="row site-layout-actions">${btn('Compare free variations','visualOptions')}${btn('Edit page','editLayers')}${btn('AI website directions','siteAI')}${btn('New design prompt','websiteBrief')}</div>`;}
-const websiteVisualFields=new Set(['brand','headline','description','prompt','audience','cta','email','siteTheme','fontPair','style','accent','siteButtonLook','siteHeroMode','siteAboutMode','siteHeroText','siteHeroFocal','siteVisualNiche','siteHeroFrame','siteVisualSample','siteImageShape','siteCardSize','siteMotif','siteCardDepth','siteNavMode','siteMenuFont','heroStyle']);
+const websiteVisualFields=new Set(['brand','headline','description','prompt','audience','cta','email','siteTheme','fontPair','style','accent','siteButtonLook','sitePortraitGrid','siteHeroGrid','sitePortraitLabel','siteHeroMode','siteAboutMode','siteHeroText','siteHeroFocal','siteVisualNiche','siteHeroFrame','siteVisualSample','siteImageShape','siteCardSize','siteMotif','siteCardDepth','siteNavMode','siteMenuFont','heroStyle']);
 const websiteVisualSave={active:false,config:null};
 function updateWebsiteVisualSave(){
  const a=$('#websiteVisualStatus');if(!a)return;
@@ -356,9 +356,10 @@ function saveWebsiteAppearance(){
 }
 function websiteQuickAppearance(c,active){
  return `<details class="preview-appearance stack" aria-labelledby="appearanceTitle" ${!active||innerWidth>640?'open':''}><summary id="appearanceTitle">Layout &amp; visuals</summary>
- <div class="row site-layout-actions" aria-label="Display appearance">${siteChoice(c,'siteTheme','Display palette',[['','Current / custom'],['ink-cream','Ink &amp; cream'],['cool-slate','Cool slate'],['sea-sun','Sea-glass &amp; sun'],['lavender-mist','Lavender mist · gradient'],['warm-peach','Warm peach · gradient'],['night-violet','Night violet · dark editorial'],['amber-emerald','Amber &amp; emerald'],['acid-block','Acid lime &amp; ink'],['colour-cut','Vermilion &amp; marigold']])}<label class="field"><span>Display fonts</span><select data-config="fontPair"><option value="-1">Automatic</option>${Studio.FONT_PAIRS.map((f,i)=>`<option value="${i}" ${+c.fontPair===i?'selected':''}>${esc(f.h)} / ${esc(f.b)}</option>`).join('')}</select></label></div>
- <div class="row site-layout-actions"><label class="field"><span>Design style</span><select data-config="style">${opt(['Editorial','Minimal','Bold','Soft studio'],c.style)}</select></label>${siteChoice(c,'siteButtonLook','Button look',[['','Template default'],['gloss','Subtle gloss'],['clay','Soft clay'],['quiet','Editorial']])}<label class="field"><span>Custom accent</span><input type="color" data-config="accent" value="${palettes(c)[0]}" aria-label="Custom accent"></label></div>
+ <div class="row site-layout-actions" aria-label="Display appearance">${siteChoice(c,'siteTheme','Display palette',[['','Current / custom'],['ink-cream','Ink &amp; cream'],['cool-slate','Cool slate'],['sea-sun','Sea-glass &amp; sun'],['lavender-mist','Lavender mist · gradient'],['warm-peach','Warm peach · gradient'],['night-violet','Night violet · dark editorial'],['amber-emerald','Amber &amp; emerald'],['acid-block','Acid lime &amp; ink'],['colour-cut','Vermilion &amp; marigold'],['pearl-prism','Pearl prism · blend'],['glacier-lilac','Glacier lilac · blend'],['citrus-paper','Citrus paper · blend']])}<label class="field"><span>Display fonts</span><select data-config="fontPair"><option value="-1">Automatic</option>${Studio.FONT_PAIRS.map((f,i)=>`<option value="${i}" ${+c.fontPair===i?'selected':''}>${esc(f.h)} / ${esc(f.b)}</option>`).join('')}</select></label></div>
+ <div class="row site-layout-actions"><label class="field"><span>Design style</span><select data-config="style">${opt(['Editorial','Minimal','Bold','Soft studio'],c.style)}</select></label>${siteChoice(c,'siteButtonLook','Button look',[['','Template default'],['gloss','Subtle gloss'],['clay','Soft clay'],['quiet','Editorial'],['liquid-glass','Liquid Glass'],['raised-outline','Raised outline · tactile']])}<label class="field"><span>Custom accent</span><input type="color" data-config="accent" value="${palettes(c)[0]}" aria-label="Custom accent"></label></div>
  <div class="row site-layout-actions">${cardSurfacePicker(c)}</div>
+ ${c.category==='portfolio'?`<div class="row site-layout-actions">${siteChoice(c,'siteHeroGrid','Portrait hero',[['','Template default'],['grid','White grid · separate photo']])}${editField('Portrait overlay text','sitePortraitLabel',c.sitePortraitLabel??'Portfolio')}</div>`:''}
  ${active?websiteBriefFields(c):''}</details>`;
 }
 function websiteBriefFields(c){
@@ -446,7 +447,7 @@ function portfolioLibrary(){
 }
 function openPortfolioTemplates(){galleryCategory='portfolio';go('templates');}
 function portfolioControls(c){return `<label class="field"><span>Hero photo frame</span><select data-config="siteHeroFrame">${[['','Layout default'],['soft','Portrait frame · rounded'],['abstract','Abstract shape'],['full','Full image · no crop']].map(([v,n])=>`<option value="${v}" ${(c.siteHeroFrame||'')===v?'selected':''}>${n}</option>`).join('')}</select></label>
-${(Studio.portfolioRole(c)||['gallery','showcase','freelance'].includes(c.sitePortfolio))?`<div class="row">${(c.siteGallery||[]).map((p,i)=>btn('Remove sample '+(i+1),'siteGalleryRemove','','data-index="'+i+'"')).join('')}${(c.siteGallery||[]).length<12?btn('Add work sample image','siteGalleryAdd'):''}</div>`:''}`;}
+${(Studio.portfolioRole(c)||['gallery','showcase','freelance'].includes(c.sitePortfolio))?`<div class="row site-layout-actions">${siteChoice(c,'sitePortraitGrid','Work image grid',[['','Template default'],['portrait','Portrait crop · 3:4'],['uncropped','Uncropped images']])}</div><div class="row">${(c.siteGallery||[]).map((p,i)=>btn('Remove sample '+(i+1),'siteGalleryRemove','','data-index="'+i+'"')).join('')}${(c.siteGallery||[]).length<12?btn('Add work sample image','siteGalleryAdd'):''}</div>`:''}`;}
 function siteGalleryAdd(){const c=cfg();siteArtworkPicker(c,{key:'work-sample',title:'Add work sample image',purpose:'work'},p=>{if(cfg()!==c||(c.siteGallery||=[]).length>=12)return;c.siteGallery.push(p);saveSoon(true);render();});}
 function siteGalleryRemove(b){cfg().siteGallery?.splice(Number(b.dataset.index),1);saveSoon();render();}
 function siteContentControls(c){
@@ -973,7 +974,10 @@ const SITE_VARIATION_PALETTES=[
  ['amber-emerald','Amber & emerald',['#14564a','#d49750','#fcf7ee']],
  ['colour-cut','Vermilion & marigold',['#b72720','#ffb92b','#fff6e5']],
  ['acid-block','Acid lime & ink',['#d8ed4b','#2a50ae','#fbfbf1']],
- ['night-violet','Night violet',['#c9b0fb','#e6a977','#111119']]
+ ['night-violet','Night violet',['#c9b0fb','#e6a977','#111119']],
+ ['pearl-prism','Pearl prism',['#3a4f94','#9275c0','#fbf8f4']],
+ ['glacier-lilac','Glacier lilac',['#2c5887','#8055a9','#f5f8ff']],
+ ['citrus-paper','Citrus paper',['#df701e','#a65b29','#fbf7ef']]
 ];
 let compareCard=0;
 function showCompareCard(b){const i=Number(b.dataset.index);if(![0,1,2].includes(i))return;compareCard=i;setCompareCard();}
