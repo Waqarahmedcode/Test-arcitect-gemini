@@ -127,7 +127,8 @@
       gallery:'<rect x="44" y="44" width="151" height="114" rx="7" fill="none" stroke="currentColor" stroke-width="3" opacity=".35"/><path d="m47 146 44-52 37 30 24-20 40 42" fill="currentColor" opacity=".17"/><circle cx="151" cy="78" r="13" fill="currentColor" opacity=".33"/>',
       editorial:'<path d="M44 143 121 43l76 100Z" fill="currentColor" opacity=".19"/><circle cx="154" cy="95" r="37" fill="currentColor" opacity=".22"/><path d="M52 156h135" stroke="currentColor" opacity=".34" stroke-width="5" stroke-linecap="round"/>'
     };
-    const coverArt=()=>`<div class="art cover-fallback cover-fallback-${v}" aria-hidden="true"><svg viewBox="0 0 240 180" focusable="false">${v===1?'<circle cx="117" cy="102" r="73" fill="none" stroke="currentColor" opacity=".18" stroke-dasharray="2 7"/>':v===2?'<rect x="24" y="28" width="192" height="126" rx="10" transform="rotate(-6 120 90)" fill="none" stroke="currentColor" opacity=".19"/>':''}<g transform="${v===1?'translate(13 -1) scale(.9)':v===2?'translate(-3 0)':''}">${starter?S.starterIllustration(starter.art).replace(/^<svg[^>]*>|<\/svg>$/g,''):coverPaths[artworkKind]}</g></svg></div>`;
+    const sampleCover=S.siteStarterCover?.(c);
+    const coverArt=()=>sampleCover?`<div class="art cover-sample" role="img" aria-label="${esc(sampleCover.label)}" style="background-image:url('${sampleCover.src}');background-size:cover;background-position:${sampleCover.focus}"></div>`:`<div class="art cover-fallback cover-fallback-${v}" aria-hidden="true"><svg viewBox="0 0 240 180" focusable="false">${v===1?'<circle cx="117" cy="102" r="73" fill="none" stroke="currentColor" opacity=".18" stroke-dasharray="2 7"/>':v===2?'<rect x="24" y="28" width="192" height="126" rx="10" transform="rotate(-6 120 90)" fill="none" stroke="currentColor" opacity=".19"/>':''}<g transform="${v===1?'translate(13 -1) scale(.9)':v===2?'translate(-3 0)':''}">${starter?S.starterIllustration(starter.art).replace(/^<svg[^>]*>|<\/svg>$/g,''):coverPaths[artworkKind]}</g></svg></div>`;
     const img = (p, cls, alt) => (p ? `<img class="${cls}" src="${esc(p.src)}" alt="${esc(alt)}" loading="lazy">` : art(cls));
     const mail = esc(c.email || 'hello@example.com');
     const year = new Date().getFullYear();
@@ -334,7 +335,7 @@ if(heroSlot&&!heroSlot.querySelector('img')){
  var heroStyle=document.createElement('style');heroStyle.id='sd-own-cover-css';heroStyle.textContent='.hero-media{position:relative}#sd-own-cover{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;z-index:1}#sd-own-cover span{pointer-events:none;transform:translateY(32px);padding:8px 13px;border-radius:999px;background:#fff;color:#152431;font:700 13px/1.3 system-ui;box-shadow:0 1px 8px #0003}#sd-own-cover input{position:absolute;inset:0;inline-size:100%;block-size:100%;opacity:0;cursor:pointer}#sd-own-cover:focus-within{outline:3px solid #2867b2;outline-offset:-5px}';
  document.head.append(heroStyle);
  var label=document.createElement('label');label.id='sd-own-cover';
- var text=document.createElement('span');text.textContent='Upload your own image';
+ var text=document.createElement('span');text.textContent=heroSlot.querySelector('.cover-sample')?'Replace sample image':'Upload your own image';
  var input=document.createElement('input');input.type='file';input.accept='image/png,image/jpeg,image/webp';
  input.addEventListener('change',function(){var file=input.files[0];if(file)send('ownCoverFile',{file:file});input.value='';});
  label.append(text,input);heroSlot.append(label);
