@@ -170,12 +170,18 @@ export async function POST(request) {
       throw imageFailure(provider,model,'provider_rejected',res.status,error.message.replace(/ Nothing was retried\.$/,''));
     }
     const body=await res.json().catch(()=>({}));
-    const part=body.candidates?.[0]?.content?.parts?.find(p=>p.inlineData?.data);
+    const validImageMime=['image/png','image/jpeg','image/webp'];
+    const isBase64=value=>typeof value==='string'&&value.length>0&&value.length%4===0&&/^[A-Za-z0-9+/]+={0,2}$/.test(value);
+    const part=(Array.isArray(body.candidates)?body.candidates:[]).flatMap(candidate=>
+      Array.isArray(candidate?.content?.parts)?candidate.content.parts:[]
+    ).find(p=>p&&!p.thought&&validImageMime.includes(p.inlineData?.mimeType)&&isBase64(p.inlineData?.data));
     const b64=provider==='openai'?body.data?.[0]?.b64_json:part?.inlineData?.data;
     const mime=provider==='openai'?'image/png':part?.inlineData?.mimeType;
-    if (!b64 || typeof b64!=='string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64) || !['image/png','image/jpeg','image/webp'].includes(mime)) {
+    if (!isBase64(b64) || !validImageMime.includes(mime)) {
       throw imageFailure(provider,model,'no_image',res.status,'The provider responded but did not return a supported image.');
     }
+    // Keep JSON below the hosting payload limit, without reissuing the call.
+    if(b64.length>4_000_000) throw imageFailure(provider,model,'image_too_large',res.status,'The provider returned an image too large for this preview to receive. Try a smaller output if your provider offers one.');
     return json({ok:true,provider,model,image:`data:${mime};base64,${b64}`,needsCutout:provider==='gemini'&&transparent});
   } catch(err) {
     return errorResponse(err instanceof HttpError ? err : new HttpError(502,'ai_failed','Image request failed. Nothing was retried.'));
