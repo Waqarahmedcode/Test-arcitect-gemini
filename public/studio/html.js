@@ -86,7 +86,7 @@
   }
   const socialPlatforms={instagram:['Instagram','◎'],linkedin:['LinkedIn','in'],behance:['Behance','Bē'],facebook:['Facebook','f'],youtube:['YouTube','▶'],pinterest:['Pinterest','P'],github:['GitHub','GH'],tiktok:['TikTok','♪'],dribbble:['Dribbble','◉'],whatsapp:['WhatsApp','◔'],x:['X','𝕏'],custom:['Website','↗']};
   const optionalFooterUrl=raw=>{try{const u=new URL(String(raw||''));return u.protocol==='https:'&&!u.username&&!u.password&&u.hostname.includes('.')?u.href:'';}catch{return '';}};
-  function legalTargets(c){const show=c.siteLegalDrafts!=='hide';return [{file:'privacy.html',page:'privacy',title:'Privacy',url:optionalFooterUrl(c.sitePrivacyUrl)},{file:'terms.html',page:'terms',title:'Terms',url:optionalFooterUrl(c.siteTermsUrl)}].map(x=>({...x,link:x.url||(show?x.file:'')})).filter(x=>x.link);}
+  function legalTargets(c){const show=c.category==='business'&&c.siteMarket==='b2c'?c.siteLegalDrafts==='draft':c.siteLegalDrafts!=='hide';return [{file:'privacy.html',page:'privacy',title:'Privacy',url:optionalFooterUrl(c.sitePrivacyUrl)},{file:'terms.html',page:'terms',title:'Terms',url:optionalFooterUrl(c.siteTermsUrl)}].map(x=>({...x,link:x.url||(show?x.file:'')})).filter(x=>x.link);}
   const CUSTOM_SLUG=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   function customPageSlug(value){
     return typeof value==='string'?value.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').slice(0,48).replace(/^-|-$/g,''):'';
@@ -127,6 +127,16 @@
     const socials=Array.isArray(c.siteSocial)?c.siteSocial:[{platform:'instagram',url:c.siteInstagram},{platform:'linkedin',url:c.siteLinkedIn},{platform:'behance',url:c.siteBehance}];
     const socialLinks=socials.slice(0,10).flatMap(({platform,url,label}={})=>{try{const u=new URL(String(url||'')),p=Object.hasOwn(socialPlatforms,platform)?socialPlatforms[platform]:socialPlatforms.custom;return u.protocol==='https:'&&!u.username&&!u.password&&u.hostname.includes('.')?[[platform==='custom'?String(label||p[0]).slice(0,40):p[0],p[1],u.href]]:[];}catch{return [];}}).filter((x,i,xs)=>xs.findIndex(y=>x[2]===y[2])===i);
     const navMode=['hamburger','wrap'].includes(c.siteNavMode)?c.siteNavMode:'wrap';
+    const realMail=raw=>{const a=String(raw||'').trim().slice(0,120);return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)&&!/@(?:example\.(?:com|org|net)|[^.]+\.example)$/i.test(a)?a:'';};
+    const b2cEmail=realMail(c.siteFooterEmail)||realMail(c.email);
+    const publicPhone=String(c.siteFooterPhone||'').trim().slice(0,32),phoneNum=publicPhone.replace(/[ ()-]/g,'');
+    const b2cPhone=/^\+[1-9]\d{7,14}$/.test(phoneNum)?publicPhone:'';
+    const b2cAddress=String(c.siteFooterAddress||'').trim().slice(0,210);
+    const b2cSocial=(!b2c?[]:socialLinks).filter(([, ,href])=>!/(?:^|\.)example\.(?:com|org|net)$|\.(?:example|invalid|test|localhost)$/i.test(new URL(href).hostname));
+    const contactDestination=productDestination(c),hasSiteOrderContact=contactDestination.href!=='contact.html';
+    const b2cWhatsappDigits=String(c.siteWhatsApp||'').trim().replace(/[+() .-]/g,'');
+    const b2cWhatsapp=c.siteFooterWhatsapp==='show'&&/^[1-9]\d{7,14}$/.test(b2cWhatsappDigits);
+    const b2cContactConfigured=!!(b2cEmail||b2cPhone||b2cAddress||b2cWhatsapp||hasSiteOrderContact);
     const compactCards=c.siteCardSize==='compact',cardFinish=S.siteCardFinish?.(c)||'default';
     const role=S.portfolioRole?.(c),personal=portfolioMode==='personal';
     const photo=personal?c.siteProfilePhoto||c.sitePersonalHeroArt:(c.photos||[])[0];
@@ -388,6 +398,19 @@ nav ul a.on{opacity:1;color:var(--p)}
     .shop-detail-media{border-radius:18px;overflow:hidden;background:var(--card);min-width:0}
     .shop-detail-media img{width:100%;height:auto;object-fit:contain;max-height:640px}
     .shop-detail-copy{min-width:0;overflow-wrap:anywhere}.shop-detail-copy dt{font-weight:700}.shop-detail-copy dd{margin:0 0 14px;color:var(--muted);white-space:pre-line}
+    .site-footer-commerce{background:var(--card);color:var(--ink);padding:clamp(22px,4vw,36px) 0 16px;border-top:1px solid var(--line)}
+    .site-footer-commerce .site-footer-main{display:grid;grid-template-columns:minmax(0,1.45fr) repeat(var(--footer-tail,1),minmax(0,1fr));gap:20px clamp(14px,3vw,40px)}
+    .site-footer-commerce a,.site-footer-commerce p{color:var(--ink);opacity:1}
+    .site-footer-commerce .site-footer-note,.site-footer-commerce .site-footer-legal{color:var(--muted)}
+    .site-footer-commerce .site-footer-legal{border-color:var(--line);margin-top:19px;padding-top:12px}
+    .site-footer-commerce .site-footer-nav{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+    .site-footer-commerce .site-footer-legal .site-footer-nav{display:flex;gap:4px 14px}
+    .site-footer-commerce .site-footer-nav a,.site-footer-commerce .site-footer-contact a{display:inline-flex;align-items:center;min-height:36px;width:fit-content;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+    .site-footer-commerce a[aria-current=page],.site-footer-commerce a:hover{text-decoration:underline;text-underline-offset:3px}
+    .site-footer-commerce .site-footer-caption{color:var(--ink);font-weight:700;font-size:.8rem;letter-spacing:.045em}
+    .site-footer-commerce .site-footer-note{white-space:pre-line}
+    .commerce-contact .shop-links{margin:0}.commerce-contact .site-footer-note{white-space:pre-line}
+    @media(max-width:850px){.site-footer-commerce .site-footer-main{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}.site-footer-commerce .site-footer-main>div:first-child{grid-column:1/-1}.site-footer-commerce .site-footer-links,.site-footer-commerce .site-footer-contact{gap:3px}.site-footer-commerce .site-footer-legal{gap:3px 10px}}
     .shop-links{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 0}.shop-links .btn{white-space:normal}
     .shop-policies{display:flex;flex-wrap:wrap;gap:10px 18px;margin:18px 0}.shop-policy p{white-space:pre-line;overflow-wrap:anywhere}
     .shop-nav-note{margin-top:11px}.site-shop-restaurant #shop .product:first-child .pimg{aspect-ratio:2/1}
@@ -404,10 +427,16 @@ nav ul a.on{opacity:1;color:var(--p)}
     const footerEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.siteFooterEmail||'')?String(c.siteFooterEmail).slice(0,120):'';
     const footLegal=[...legalTargets(c),...shopPolicies];
     const footWhatsApp=String(c.siteWhatsApp||'').trim().replace(/[+() .-]/g,'');
-    const footer=`<footer class="site-footer"><div class="wrap"><div class="site-footer-main"><div><p class="site-footer-logo">${logoSrc?`<img class="brand-logo" src="${esc(logoSrc)}" alt="">`:''}<strong>${esc(c.brand)}</strong></p>${c.siteFooterText?`<p class="site-footer-note">${esc(String(c.siteFooterText).slice(0,250))}</p>`:''}</div><div class="site-footer-links"><b>Explore</b><div class="site-footer-nav" aria-label="Footer navigation">${navLinks.filter(([h])=>!h.includes('#')).map(([h,t])=>linkMarkup(h,t)).join('')}</div></div>${footerEmail||(c.siteFooterWhatsapp==='show'&&/^[1-9]\d{7,14}$/.test(footWhatsApp))?`<div class="site-footer-contact"><b>Contact</b>${footerEmail?`<a href="mailto:${esc(footerEmail)}">${esc(footerEmail)}</a>`:''}${c.siteFooterWhatsapp==='show'&&/^[1-9]\d{7,14}$/.test(footWhatsApp)?`<a href="https://wa.me/${footWhatsApp}" rel="noopener noreferrer">WhatsApp</a>`:''}</div>`:''}${socialLinks.length?`<div class="social-links" aria-label="Social profiles">${socialLinks.map(([label,icon,href])=>`<a href="${esc(href)}" aria-label="${esc(label)}" title="${esc(label)}" target="_blank" rel="noopener noreferrer">${esc(icon)}</a>`).join('')}</div>`:''}</div><div class="site-footer-legal"><span>© ${year} ${esc(c.brand)}</span>${footLegal.length?`<div class="site-footer-nav">${footLegal.map(x=>`<a href="${esc(x.link)}"${page===x.page&&!x.url?' aria-current="page"':''}>${x.title}</a>`).join('')}</div>`: ''}</div></div></footer>${script}</body></html>`;
+    const footContactEmail=b2cEmail?`<a href="mailto:${esc(b2cEmail)}">${esc(b2cEmail)}</a>`:'';
+    const footPhone=b2cPhone?`<a href="tel:${esc(phoneNum)}">${esc(b2cPhone)}</a>`:'';
+    const footWhatsapp=b2cWhatsapp?`<a href="https://wa.me/${b2cWhatsappDigits}" rel="noopener noreferrer">WhatsApp</a>`:'';
+    const footAddress=b2cAddress?`<p class="site-footer-note">${esc(b2cAddress)}</p>`:'';
+    const storeNav=[['index.html','Home'],['about.html','About'],...(storefrontLink?[['index.html#shop',shop?.nav||'Shop']]:[]),...customPages.map(p=>[p.file,p.title])];
+    const commerceFooter=`<footer class="site-footer site-footer-commerce" style="--footer-tail:${2+(b2cContactConfigured?1:0)+(b2cSocial.length?1:0)-1}"><div class="wrap"><div class="site-footer-main"><div><p class="site-footer-logo">${logoSrc?`<img class="brand-logo" src="${esc(logoSrc)}" alt="">`:''}<strong>${esc(c.brand)}</strong></p>${c.siteFooterText?`<p class="site-footer-note">${esc(String(c.siteFooterText).slice(0,250))}</p>`:''}</div><div class="site-footer-links"><b class="site-footer-caption">Explore</b><div class="site-footer-nav" role="group" aria-label="Footer links">${storeNav.map(([h,t])=>linkMarkup(h,t)).join('')}</div></div>${b2cContactConfigured?`<div class="site-footer-contact"><b class="site-footer-caption">Contact</b>${footContactEmail}${footPhone}${footWhatsapp}${footAddress}${hasSiteOrderContact&&!b2cWhatsapp?`<a href="contact.html">Order enquiries</a>`:''}</div>`:''}${b2cSocial.length?`<div class="site-footer-links"><b class="site-footer-caption">Follow</b><div class="site-footer-nav" role="group" aria-label="Social profiles">${b2cSocial.map(([label,,href])=>`<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`).join('')}</div></div>`:''}</div><div class="site-footer-legal"><span>© ${year} ${esc(c.brand)}</span>${footLegal.length?`<div class="site-footer-nav" role="group" aria-label="Policies">${footLegal.map(x=>`<a href="${esc(x.link)}"${page===x.page&&!x.url?' aria-current="page"':''}>${esc(x.title)}</a>`).join('')}</div>`:''}</div></div></footer>`;
+    const footer=b2c?commerceFooter+script+'</body></html>':`<footer class="site-footer"><div class="wrap"><div class="site-footer-main"><div><p class="site-footer-logo">${logoSrc?`<img class="brand-logo" src="${esc(logoSrc)}" alt="">`:''}<strong>${esc(c.brand)}</strong></p>${c.siteFooterText?`<p class="site-footer-note">${esc(String(c.siteFooterText).slice(0,250))}</p>`:''}</div><div class="site-footer-links"><b>Explore</b><div class="site-footer-nav" aria-label="Footer navigation">${navLinks.filter(([h])=>!h.includes('#')).map(([h,t])=>linkMarkup(h,t)).join('')}</div></div>${footerEmail||(c.siteFooterWhatsapp==='show'&&/^[1-9]\d{7,14}$/.test(footWhatsApp))?`<div class="site-footer-contact"><b>Contact</b>${footerEmail?`<a href="mailto:${esc(footerEmail)}">${esc(footerEmail)}</a>`:''}${c.siteFooterWhatsapp==='show'&&/^[1-9]\d{7,14}$/.test(footWhatsApp)?`<a href="https://wa.me/${footWhatsApp}" rel="noopener noreferrer">WhatsApp</a>`:''}</div>`:''}${socialLinks.length?`<div class="social-links" aria-label="Social profiles">${socialLinks.map(([label,icon,href])=>`<a href="${esc(href)}" aria-label="${esc(label)}" title="${esc(label)}" target="_blank" rel="noopener noreferrer">${esc(icon)}</a>`).join('')}</div>`:''}</div><div class="site-footer-legal"><span>© ${year} ${esc(c.brand)}</span>${footLegal.length?`<div class="site-footer-nav">${footLegal.map(x=>`<a href="${esc(x.link)}"${page===x.page&&!x.url?' aria-current="page"':''}>${x.title}</a>`).join('')}</div>`: ''}</div></div></footer>${script}</body></html>`;
     const quotes = c.siteTestimonial?`<section class="quotes" id="testimonials"><div class="wrap"><div class="eyebrow">Testimonial</div><figure class="card"><blockquote>${esc(String(c.siteTestimonial).slice(0,800))}</blockquote>${c.siteTestimonialBy?`<cite>${esc(String(c.siteTestimonialBy).slice(0,120))}</cite>`:''}</figure></div></section>`:''; // Historical layouts included demo endorsements. Never ship those as public claims.
     const faqHtml = faq.length ? `<section id="faq"><div class="wrap"><div class="eyebrow">FAQ</div><h2>Questions, answered.</h2>${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div></section>`:'';
-    const ctaBand = `<section><div class="wrap"><div class="cta-band"><div><h2>Ready when you are.</h2><p>${b2b?'Tell us what you would like to discuss.':'Get in touch to ask a question.'}</p></div><a class="btn" href="${b2b?esc(booking):'contact.html'}">${b2b?'Request a meeting':'Contact us'} →</a></div></div></section>`;
+    const ctaBand = b2c&&!b2cContactConfigured?'':`<section><div class="wrap"><div class="cta-band"><div><h2>Ready when you are.</h2><p>${b2b?'Tell us what you would like to discuss.':'Get in touch to ask a question.'}</p></div><a class="btn" href="${b2b?esc(booking):'contact.html'}">${b2b?'Request a meeting':'Contact us'} →</a></div></div></section>`;
     const contactList = `<ul class="info"><li>${iconSvg('mail', pal.p, pal.a, pal.s)}<a href="mailto:${mail}">${mail}</a></li><li>${iconSvg('phone', pal.p, pal.a, pal.s)}+1 (555) 010-2030</li><li>${iconSvg('pin', pal.p, pal.a, pal.s)}Studio 4, Market Street</li></ul>`;
     const form = `<form class="card" action="mailto:${mail}" method="post" enctype="text/plain"><label>Your name<input name="name" autocomplete="name" required></label><label>Email address<input name="email" type="email" autocomplete="email" required></label><label>Message<textarea name="message" required></textarea></label><button class="btn" type="submit">Send message</button></form>`;
     if(openCustom){
@@ -446,9 +475,9 @@ nav ul a.on{opacity:1;color:var(--p)}
 ${b2b||b2c?'':`<section><div class="wrap"><div class="eyebrow">Team</div><h2>The people behind the work.</h2><div class="team">${team.map(([n, r]) => `<div class="card member"><div class="avatar">${esc(S.initials(n))}</div><h3>${n}</h3><p>${r}</p></div>`).join('')}</div><p style="margin-top:14px;font-size:.85rem">Sample team — replace with your real team.</p></div></section>`}${quotes}${ctaBand}` + footer;
     }
     if(personal&&page==='contact')return head('Contact '+c.brand)+nav+`<main class="wrap"><header class="page-hero"><div class="eyebrow">Contact</div><h1>Get in touch</h1><p>For study, work, or collaboration inquiries.</p></header><section>${c.email&&c.email!=='hello@example.com'?`<a class="btn" href="mailto:${mail}">Email ${esc(c.brand)}</a>`:''}</section></main>`+footer;
-    if(shop&&page==='contact'){
-      const contact=productDestination(c),configured=typeof c.email==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)&&c.email!=='hello@example.com';
-      return head('Contact '+c.brand)+nav+`<main class="wrap"><header class="page-hero"><div class="eyebrow">Contact</div><h1>${esc(c.brand)}</h1></header><section><div class="shop-links">${configured?`<a class="btn" href="mailto:${mail}">Send an email</a>`:''}${contact.href!=='contact.html'?`<a class="btn ghost" href="${esc(contact.href)}" rel="noopener noreferrer">${esc(contact.label)}</a>`:''}<a class="btn ghost" href="index.html#shop">Back to ${esc(shop.nav.toLowerCase())}</a></div></section>${faqHtml}</main>`+footer;
+    if(b2c&&page==='contact'){
+      const actions=`${b2cEmail?`<a class="btn ghost" href="mailto:${esc(b2cEmail)}">Send an email</a>`:''}${b2cPhone?`<a class="btn ghost" href="tel:${esc(phoneNum)}">Call ${esc(b2cPhone)}</a>`:''}${hasSiteOrderContact?`<a class="btn ghost" href="${esc(contactDestination.href)}" rel="noopener noreferrer">${esc(contactDestination.label)}</a>`:footWhatsapp}`;
+      return head('Contact '+c.brand)+nav+`<main class="wrap commerce-contact"><header class="page-hero"><div class="eyebrow">Contact</div><h1>${esc(c.brand)}</h1></header><section><div class="shop-links">${actions}${storefrontLink?`<a class="btn ghost" href="index.html#shop">Back to ${esc((shop?.nav||'shop').toLowerCase())}</a>`:'<a class="btn ghost" href="index.html">Back to home</a>'}</div>${footAddress}</section>${faqHtml}</main>`+footer;
     }
     if((studio||showcase||warm||b2bPlan)&&page==='contact'){
       const email=typeof c.email==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)&&c.email!=='hello@example.com';
@@ -464,6 +493,7 @@ ${b2b||b2c?'':`<section><div class="wrap"><div class="eyebrow">Team</div><h2>The
     const productArt=(pr)=>{const visual=!pr.photo&&starter&&pr.starterArt===starter.art&&S.starterIllustration(pr.starterArt,pr.starterArtIndex);return visual?`<div class="starter-artwork">${visual}<span>Sample illustration · replace with your product</span></div>`:img(pr.photo,'',pr.name);};
     const orderAction=(pr,i)=>{
       const dest=productDestination(c,pr.name),cart=commerce&&cartProducts.some(x=>x.id===i);
+      if(b2c&&!cart&&dest.href==='contact.html'&&!b2cContactConfigured)return '';
       return cart?`<button class="btn" type="button" data-cart-add="${i}">Add to cart</button>`:
        `<a class="btn" href="${esc(dest.href)}"${c.siteOrderMode&&dest.href!=='contact.html'?' target="_blank" rel="noopener noreferrer"':''}>${esc(dest.label)}</a>`;
     };
