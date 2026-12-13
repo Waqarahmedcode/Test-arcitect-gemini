@@ -1,12 +1,57 @@
 import { HttpError, errorResponse, json } from '../../lib/canva.js';
 import { assertBrowserOrigin, assertProvider, assertModel, input } from '../../lib/ai-connectors.js';
 
-import { resolveSaved } from '../../lib/ai-owner-vault.js';
+import { resolveSaved, ownerSignedIn } from '../../lib/ai-owner-vault.js';
 import { settingsGet, settingsPost } from '../../lib/ai-settings.js';
 import { makeWorkspaceApi } from '../../lib/private-workspace.js';
 const handlePrivateWorkspace=makeWorkspaceApi();
 const isWorkspace=req=>new URL(req.url).searchParams.get('workspace')==='1';
-export function GET(request) { return isWorkspace(request)?handlePrivateWorkspace(request):settingsGet(request); }
+
+const CF_FLUX='@cf/black-forest-labs/flux-1-schnell';
+const cfSetup=()=>{
+  const account=process.env.SIGNALDESK_CF_ACCOUNT_ID?.trim();
+  const token=process.env.SIGNALDESK_CF_AI_TOKEN?.trim();
+  const confirmedFree=process.env.SIGNALDESK_CF_FREE_ONLY==='yes';
+  return /^[a-f0-9]{32}$/i.test(account||'')&&token&&confirmedFree?{account,token}:null;
+};
+function cfStatus(req){
+  const authorized=ownerSignedIn(req);
+  return json({ok:true,cloudflare:{provider:'cloudflare',name:'FLUX.1 Schnell',model:CF_FLUX,ownerRequired:!authorized,configured:authorized&&!!cfSetup()}});
+}
+async function cloudflareImage(req,data){
+  if(!ownerSignedIn(req))throw new HttpError(403,'cloudflare_owner','Sign in to Owner Vault in this private preview to use Cloudflare FLUX.');
+  const cfg=cfSetup();
+  if(!cfg)throw new HttpError(503,'cloudflare_not_configured','Cloudflare FLUX is not configured for this preview. No generation request was sent.');
+  if(data.confirmed!==true||data.model!==CF_FLUX)throw new HttpError(409,'confirmation_required','Confirm one Cloudflare image request first.');
+  const prompt=typeof data.prompt==='string'?data.prompt.trim().slice(0,1400):'';
+  if(prompt.length<8)throw new HttpError(400,'missing_prompt','Describe the artwork you want.');
+  const signal=AbortSignal.timeout(55000);
+  let res;
+  try{
+    res=await fetch('https://api.cloudflare.com/client/v4/accounts/'+cfg.account+'/ai/run/'+CF_FLUX,{
+      method:'POST',headers:{authorization:'Bearer '+cfg.token,'content-type':'application/json',accept:'application/json'},
+      body:JSON.stringify({prompt,steps:4}),redirect:'error',signal
+    });
+  }catch{
+    throw imageFailure('cloudflare',CF_FLUX,signal.aborted?'provider_timeout':'provider_unreachable',null,'Signal Desk did not receive a response from Cloudflare.');
+  }
+  if(!res.ok){
+    const status=res.status;
+    const explanation=status===429?'Cloudflare returned a rate or quota limit (HTTP 429).':status===401||status===403?'Cloudflare did not authorize this token for Workers AI.':'Cloudflare rejected the image request (HTTP '+status+').';
+    throw imageFailure('cloudflare',CF_FLUX,'provider_rejected',status,explanation);
+  }
+  const contentLen=Number(res.headers.get('content-length')||0);
+  if(contentLen>4_100_000)throw imageFailure('cloudflare',CF_FLUX,'image_too_large',res.status,'Cloudflare returned artwork too large for this preview.');
+  const body=await res.json().catch(()=>null);
+  const image=body?.result?.image??body?.image;
+  if(body?.success===false||typeof image!=='string'||!image.startsWith('/9j/')||image.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(image)){
+    throw imageFailure('cloudflare',CF_FLUX,'no_image',res.status,'Cloudflare did not return a supported JPEG image.');
+  }
+  if(image.length>4_000_000)throw imageFailure('cloudflare',CF_FLUX,'image_too_large',res.status,'Cloudflare returned artwork too large for this preview.');
+  return json({ok:true,provider:'cloudflare',model:CF_FLUX,image:'data:image/jpeg;base64,'+image,needsCutout:false});
+}
+
+export function GET(request) { return isWorkspace(request)?handlePrivateWorkspace(request):new URL(request.url).searchParams.get('provider')==='cloudflare'?cfStatus(request):settingsGet(request); }
 const topics={general:'general audience',it:'software and IT teams',engineering:'engineers',healthcare:'healthcare workers',students:'students',workplace:'workplace teams',gym:'gym and fitness',wellness:'health and wellbeing without medical claims',lifestyle:'everyday lifestyle'};
 async function quoteIdeas(request,data){
   const provider=assertProvider(data.provider),saved=await resolveSaved(request,provider);
@@ -130,6 +175,7 @@ export async function POST(request) {
   try {
     assertBrowserOrigin(request);
     const data=await input(request, 20000);
+    if(data.action==='cloudflareImage')return await cloudflareImage(request,data);
     if(data.action==='websiteIdeas')return await websiteIdeas(request,data);
     if(data.action==='logoIdeas')return await logoIdeas(request,data);
     if(data.action==='socialIdeas')return await socialIdeas(request,data);
