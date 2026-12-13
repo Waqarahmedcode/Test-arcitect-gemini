@@ -14,7 +14,7 @@
     host.innerHTML = `<div class="sd-editor">
       <div class="sd-toolbar" role="toolbar" aria-label="Design tools">
         <button type="button" data-ed="text">＋ Text</button><button type="button" data-ed="rect">▭ Shape</button><button type="button" data-ed="circle">◯ Circle</button>
-        <button type="button" data-ed="icon">✦ Icon</button><button type="button" data-ed="photo">🖼 Photo</button>
+        <button type="button" data-ed="icon">✦ Icon</button>${S.localAssetKit?'<button type="button" data-ed="local-assets">Free vectors</button>':''}<button type="button" data-ed="photo">🖼 Photo</button>
         <label class="sd-bg">Background <input type="color" data-ed="bg"></label>
         <label class="sd-bg">Palette <select data-ed="palette"><option value="">Change all colours…</option>${S.PALETTES.map((p, i) => `<option value="${i}">${p.name}</option>`).join('')}</select></label>
         <button type="button" data-ed="undo" title="Undo (Ctrl+Z)">↶ Undo</button><button type="button" data-ed="reset">Reset</button><button type="button" class="primary" data-ed="done">✓ Done</button>
@@ -102,6 +102,7 @@
         field('Corner radius', `<input type="number" min="0" data-p="radius" value="${Math.round(l.radius || 0)}">`) + (l.credit ? `<p class="sd-hint">${esc(l.credit)}</p>` : '');
       else if (l.type === 'line') props = `<div class="sd-row">${field('Colour', `<input type="color" data-p="stroke" value="${solid(l.stroke)}">`)}${field('Width', `<input type="number" min="1" data-p="sw" value="${Math.round(l.sw || 2)}">`)}</div>`;
       else props = `<div class="sd-row">${field(l.fill && l.fill.stops ? 'Gradient start' : 'Fill', `<input type="color" data-p="fill" value="${solid(l.fill, '#ffffff')}">`)}${l.fill && l.fill.stops ? field('Gradient end', `<input type="color" data-p="fill2" value="${solid({ stops: [[0, l.fill.stops[l.fill.stops.length - 1][1]]] })}">`) : field('Outline', `<input type="color" data-p="stroke" value="${solid(l.stroke, '#000000')}">`)}</div>` +
+        (l.assetKit==='lucide' ? field('Outline width', `<input type="number" min="1" data-p="sw" value="${Math.round(l.sw||2)}">`) : '') +
         (l.type === 'rect' ? field('Corner radius', `<input type="number" min="0" data-p="radius" value="${Math.round(l.radius || 0)}">`) : '') +
         `<label class="sd-check"><input type="checkbox" data-p="nofill" ${l.fill ? '' : 'checked'}> No fill</label>`;
       panel.innerHTML = `<div class="sd-props"><b>${esc(l.name || l.type)}</b>${props}
@@ -136,6 +137,10 @@
       else if (a === 'rect') add(S.L.rect(doc.w * 0.35, doc.h * 0.35, m * 0.3, m * 0.3, '#2563eb', { radius: m * 0.03, name: 'Rectangle' }));
       else if (a === 'circle') add(S.L.circle(doc.w / 2, doc.h / 2, m * 0.15, '#f59e0b', { name: 'Circle' }));
       else if (a === 'icon') pickIcon((name) => { snapshot(); const layers = S.iconLayers(name, doc.w / 2 - m * 0.1, doc.h / 2 - m * 0.1, m * 0.2, { main: '#111111', accent: '#f59e0b', cut: typeof doc.bg === 'string' ? doc.bg : '#ffffff' }, name); doc.layers.push(...layers); sel = layers[0].id; draw(); commit(false); });
+      else if (a === 'local-assets') pickLocalAssets((id)=>{
+        const side=m*.28,parts=S.localAssetKit.layers(id,(doc.w-side)/2,(doc.h-side)/2,side,'#263d42');
+        if(!parts.length)return;snapshot();doc.layers.push(...parts);sel=parts[parts.length-1].id;draw();commit(false);
+      });
       else if (a === 'photo' || a === 'replace') opts.onPhotoRequest && opts.onPhotoRequest((p) => {
         snapshot();
         const l = layer();
@@ -189,6 +194,13 @@
       d.querySelector('[data-apply]').addEventListener('click', () => { if (!result) return; snapshot(); Object.assign(l, { src: result.src, iw: result.iw, ih: result.ih, name: (l.name || 'Photo').replace(/ \(cut out\)$/, '') + ' (cut out)' }); draw(); commit(false); d.close(); });
       d.addEventListener('close', () => d.remove());
       d.showModal(); update();
+    }
+    function pickLocalAssets(cb) {
+      const kit=S.localAssetKit;if(!kit)return;
+      const d=document.createElement('dialog');d.className='sd-dialog sd-asset-picker';d.setAttribute('aria-labelledby','sdLocalAssetsTitle');
+      const rows=(group)=>kit.catalog.filter(x=>x.group===group).map(x=>`<button value="${esc(x.id)}" type="submit">${S.svg({w:100,h:100,bg:null,layers:kit.layers(x.id,9,9,82)},{omitAssetNotice:true})}<span>${esc(x.name)}</span></button>`).join('');
+      d.innerHTML=`<form method="dialog" class="stack"><div class="row between"><h2 id="sdLocalAssetsTitle">Free vectors</h2><button type="submit" value="cancel" aria-label="Close">×</button></div><p class="small">Available offline. No key, credits, or sign-up. Each component is an editable path or shape.</p><h3>Lucide symbols</h3><div class="sd-icons">${rows('icons')}</div><small>Open-source symbols: keep the included license notices. Shared symbols are not exclusive brand marks. <a href="/licenses/lucide.txt" target="_blank" rel="noopener noreferrer">Licenses ↗</a></small><h3>Signal Desk original illustrations</h3><div class="sd-icons">${rows('people')}</div></form>`;
+      document.body.append(d);d.addEventListener('close',()=>{if(kit.catalog.some(x=>x.id===d.returnValue))cb(d.returnValue);d.remove();},{once:true});d.showModal();
     }
     function pickIcon(cb) {
       const d = document.createElement('dialog');

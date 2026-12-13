@@ -370,7 +370,9 @@
       if (extra && l.rot) body.push(`<g${extra}>${el(l)}</g>`); else body.push(el(l, extra));
     }
     const fontsCss = opts.embedFonts ? `<style>@import url('${GOOGLE_FONTS_URL.replace(/&/g, '&amp;')}');</style>` : '';
-    const meta = opts.metadata ? `<metadata>${escXml(opts.metadata)}</metadata>` : '';
+    const notices=opts.omitAssetNotice?'':root.Studio.localAssetKit?.notice(doc);
+    const metadata=[opts.metadata,notices].filter(Boolean).join('\n\n');
+    const meta = metadata ? `<metadata>${escXml(metadata)}</metadata>` : '';
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${doc.w}" height="${doc.h}" viewBox="0 0 ${doc.w} ${doc.h}"${opts.cls ? ` class="${opts.cls}"` : ''}>${meta}${fontsCss}<defs>${defs.join('')}</defs>${body.join('')}</svg>`;
   }
 
@@ -479,7 +481,9 @@
   function hexA(h, a) { const [r, g, b] = hexToRgb(h); return `rgba(${r},${g},${b},${a})`; }
   async function png(doc, scale = 1) {
     const c = await toCanvas(doc, scale);
-    return new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error('PNG export failed'))), 'image/png'));
+    const blob=await new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error('PNG export failed'))), 'image/png'));
+    const kit=root.Studio.localAssetKit,notice=kit?.notice(doc);
+    return notice?kit.pngNotice(blob,notice):blob;
   }
 
   // ---------- layer helpers for generators ----------
