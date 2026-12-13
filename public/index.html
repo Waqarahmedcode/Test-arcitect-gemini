@@ -32,12 +32,12 @@
 .full-site-toolbar button{font-size:.8rem;padding:6px 10px;min-height:36px}
 .full-site-toolbar [data-newtab]{margin-left:auto}
 #fullSiteDialog>iframe{display:block;width:100%;height:100%;min-width:0;min-height:0;border:0}
-#variantGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-#variantGrid>.product-tile,#variantGrid .tile-art{min-width:0}
+#variantGrid,#visualCandidates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#variantGrid>.product-tile,#variantGrid .tile-art,#visualCandidates>.card{min-width:0}
 .variant-fit{position:relative;width:100%;aspect-ratio:960/620;overflow:hidden;background:#fff;border-radius:8px}
 .variant-fit iframe{display:block;position:absolute;top:0;left:0;width:960px;height:620px;max-width:none;border:0;transform:scale(var(--preview-scale,.22));transform-origin:top left;pointer-events:none}
-@media(max-width:640px){#variantGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:350px){#variantGrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){#variantGrid,#visualCandidates{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:350px){#variantGrid,#visualCandidates{grid-template-columns:minmax(0,1fr)}}
 </style><script src="studio/core.js"></script><script src="studio/templates.js"></script><script src="studio/apparel.js"></script><script src="studio/planner.js"></script><script src="studio/tools.js"></script><script src="studio/importer.js"></script><script src="studio/pptx.js"></script><script src="studio/prompts.js"></script><script src="studio/creative-briefs.js"></script><script src="studio/buyer-guide.js"></script><script src="studio/html.js"></script><script src="studio/marketplace-kit.js"></script><script src="studio/editor.js"></script><script src="studio/pptx-import.js"></script><script src="studio/ideas.js"></script>
 <script src="studio/paths.js"></script>
 <script src="studio/logo.js"></script>
@@ -342,18 +342,23 @@ function openSitePreview(){
  d.querySelector('iframe').srcdoc=html;
  if(!d.open)d.showModal();
 }
+let cleanupVariantTiles;
 function sizeVariantTiles(d){
+ if(cleanupVariantTiles)cleanupVariantTiles();
  const tiles=Array.from(d.querySelectorAll('.variant-fit'));
+ if(!tiles.length)return;
  const resize=()=>tiles.forEach(t=>t.style.setProperty('--preview-scale',String(t.clientWidth/960)));
  resize();
- if(window.ResizeObserver){
-   const observer=new ResizeObserver(resize);
-   tiles.forEach(t=>observer.observe(t));
-   d.addEventListener('close',()=>observer.disconnect(),{once:true});
- }else{
-   window.addEventListener('resize',resize);
-   d.addEventListener('close',()=>window.removeEventListener('resize',resize),{once:true});
+ const observer=window.ResizeObserver?new ResizeObserver(resize):null;
+ if(observer)tiles.forEach(t=>observer.observe(t));
+ else window.addEventListener('resize',resize);
+ function cleanup(){
+   if(observer)observer.disconnect();else window.removeEventListener('resize',resize);
+   d.removeEventListener('close',cleanup);
+   cleanupVariantTiles=null;
  }
+ cleanupVariantTiles=cleanup;
+ d.addEventListener('close',cleanup,{once:true});
 }
 function openPage(){let f=selectedFile();if(!f)return;let w=window.open(URL.createObjectURL(new Blob([f.content],{type:f.type==='text/html'?'text/html':'image/svg+xml'})),'_blank','noopener');if(!w)toast('Allow pop-ups to open the full preview')}
 function confirmAction(message,fn){if(window.confirm(message))fn()}
@@ -365,7 +370,8 @@ function openVisualOptions(){
 }
 function renderVisualOptions(){
  visualCandidates=Studio.visualOptions({...cfg(),aiSocialPlan:null,ideaSeed:(+cfg().ideaSeed||0)+3*(visualRound++)},$('#visualNotes')?.value||'');
- $('#visualCandidates').innerHTML=visualCandidates.map((x,i)=>`<article class="card stack"><b>${esc(x.label)}</b><p class="small">${esc(x.config.direction||'')}</p>${variantPreview(x.config,i)}<button type="button" data-action="acceptVisualOption" data-index="${i}">Use this design</button></article>`).join('');
+ $('#visualCandidates').innerHTML=visualCandidates.map((x,i)=>`<article class="card stack"><b>${esc(x.label)}</b><p class="small">${esc(x.config.direction||'')}</p>${variantPreview(x.config,i,true)}<button type="button" data-action="acceptVisualOption" data-index="${i}">Use this design</button></article>`).join('');
+ sizeVariantTiles($('#dialog'));
 }
 function acceptVisualOption(b){
  const choice=visualCandidates[Number(b.dataset.index)];if(!choice)return;
