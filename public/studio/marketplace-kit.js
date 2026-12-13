@@ -66,7 +66,7 @@ function copy(c,platform,offer){
 const supportedImage=/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+=*)$/;
 function assets(c){
  const arr=[
-  ['Hero',c.photos?.[0]],['About',c.siteAboutPhoto||c.photos?.[1]],['Logo',c.siteLogo],
+  ['Hero',c.category==='portfolio'&&c.sitePortfolio==='personal'?c.siteProfilePhoto||c.sitePersonalHeroArt:c.photos?.[0]],['About',c.siteAboutPhoto||c.photos?.[1]],['Logo',c.siteLogo],
   ...(c.photos||[]).slice(2,8).map((v,i)=>['Image '+(i+3),v]),
   ...(c.products||[]).slice(0,12).map((v,i)=>['Product '+(i+1),v?.photo]),
   ...(c.siteGallery||[]).slice(0,12).map((v,i)=>['Gallery '+(i+1),v])
