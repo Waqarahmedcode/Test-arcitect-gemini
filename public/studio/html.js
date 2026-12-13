@@ -61,7 +61,7 @@
         if(next){next.href='checkout.html'+pack();next.hidden=!n;}
         document.querySelectorAll('a[href]').forEach(function(a){
           if(a.hasAttribute('data-cart-link')||a.hasAttribute('data-cart-next')||a.hasAttribute('data-site-home'))return;
-          var m=(a.getAttribute('href')||'').match(/^((?:index|about|contact|cart|checkout|privacy|terms|work|page-[a-z0-9]+(?:-[a-z0-9]+)*)\\.html)(?:\\?cart=[^#]*)?(#.*)?$/);
+          var m=(a.getAttribute('href')||'').match(/^((?:index|about|contact|cart|checkout|privacy|terms|work|product-[0-9]+|store-(?:delivery|returns)|page-[a-z0-9]+(?:-[a-z0-9]+)*)\\.html)(?:\\?cart=[^#]*)?(#.*)?$/);
           if(!m)return;
           var hash=m[2]||'';if(hash.startsWith('#cart-'))hash='';
           a.setAttribute('href',m[1]+'?cart='+encodeURIComponent(pack())+hash);
@@ -104,7 +104,7 @@
   });
   function siteLayoutFamily(c){return typeof c?.siteLayoutFamily==='string'&&Object.hasOwn(LAYOUT_FAMILIES,c.siteLayoutFamily)?c.siteLayoutFamily:'';}
   function landingHtml(c, page = 'index') {
-    const layoutFamily=siteLayoutFamily(c);
+    const layoutFamily=siteLayoutFamily(c),b2bPlan=S.b2bStarterPresentation?.(c);
     const pal = S.palette(c), v = Math.max(0, Math.trunc(+c.variant || 0)) % 3, dark = c.siteLayoutTone==='dark'||(c.siteLayoutTone!=='light'&&v===2), centered = v === 1;
     const f = S.fonts(c, S.rng(`${c.brand}|fonts|${c.seed || 0}|${c.siteTypographyVariant??(c.variant || 0)}`));
     const entries = (c.entries && c.entries.length ? c.entries : [{ title: 'Feature', detail: 'Describe the benefit.' }]).slice(0, 6);
@@ -114,7 +114,7 @@
     const direction=S.siteDesignDirection?.(c),directionId=direction?.id||'current';
     const quiet=directionId==='quiet-portfolio',warm=directionId==='warm-editorial',studio=directionId==='studio-editorial',showcase=directionId==='product-showcase';
     const hasStoreItems=Array.isArray(c.products)&&c.products.some(p=>typeof p?.name==='string'&&!!p.name.trim());
-    const storefrontLink=b2c&&(!showcase||hasStoreItems);
+    const storefrontLink=b2c&&hasStoreItems;
     const productStyle=['grid','feature-first','details-first','slides'].includes(c.siteProductStyle)?c.siteProductStyle:'grid';
     const orderStyle=['offer-first','story-first','faq-first','portfolio-first'].includes(c.siteOrderStyle)?c.siteOrderStyle:(direction?.order||'');
     const portfolioLook=portfolio&&['ink','gallery','bold'].includes(c.sitePortfolioLook)?c.sitePortfolioLook:'';
@@ -129,7 +129,8 @@
     const starter=S.siteStarter?.(c.siteStarter);
     const artworkKind=personal?'personal':portfolio&&c.sitePortfolio==='freelance'?'freelance':b2b&&c.siteVisualNiche==='real-estate'?'real-estate':b2b?'service':b2c?'retail':portfolio?'gallery':'editorial';
     const heroFocus=['center','upper','left','right'].includes(c.siteHeroFocal)?c.siteHeroFocal:'auto';
-    const heroOverlay=c.siteHeroText==='overlay'&&!!photo&&c.siteHeroMode!=='none';
+    const portraitGrid=portfolio&&c.siteHeroGrid==='grid';
+    const heroOverlay=!portraitGrid&&c.siteHeroText==='overlay'&&!!photo&&c.siteHeroMode!=='none';
     const menuType=['editorial','modern','classic'].includes(c.siteMenuFont)?c.siteMenuFont:'modern';
     const icons = entries.map((e) => S.iconFor(`${e.title} ${e.detail}`, e.title));
     const poster = !portfolio && c.heroStyle === 'editorial-poster';
@@ -159,6 +160,8 @@
     const accentOnWhite=S.contrast(pal.p,'#ffffff')>=4.5?pal.p:'#111111';
     const ctaDark=S.mix(pal.p,'#000000',.72);
     const customPages=customSitePages(c),openCustom=customPages.find(p=>page==='custom:'+p.slug);
+    const shop=S.siteShopProfile?.(c),shopProducts=S.siteShopProducts?.(c)||[],shopPolicies=S.siteShopPolicies?.(c)||[];
+    const openProduct=shopProducts.find(p=>p.page===page),openShopPolicy=shopPolicies.find(p=>p.page===page);
     const css = `:root{--p:${pal.p};--a:${pal.a};--d:${pal.d};--s:${pal.s};--bg:${bg};--ink:${ink};--muted:${muted};--card:${card};--accent-ink:${accentInk};--accent-on-white:${accentOnWhite};--cta-dark:${ctaDark};--h:'${f.h}',Georgia,serif;--b:'${f.b}',system-ui,sans-serif}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 var(--b)}img{max-width:100%;display:block}a{color:inherit}
 .wrap{width:min(1200px,100% - 40px);margin:auto}h1,h2,h3{font-family:var(--h);font-weight:${f.hw};line-height:1.08;margin:0 0 .4em${f.upper ? ';text-transform:uppercase' : ''}}h1{font-size:clamp(2.4rem,5.5vw,4.6rem)}h2{font-size:clamp(1.8rem,3.6vw,3rem)}h3{font-size:1.3rem}
@@ -200,9 +203,17 @@ nav ul a.on{opacity:1;color:var(--p)}
 @media (max-width:860px){${v === 1 ? '.grid,.products{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;padding-bottom:8px}.grid>*,.products>*{flex:0 0 78%;scroll-snap-align:start}' : v === 2 ? '.grid,.products{grid-template-columns:1fr 1fr;gap:12px}.card{padding:18px}.product .pbody{padding:12px}h1{font-size:2.1rem}' : '.grid,.products{grid-template-columns:1fr}'}}`;
     const imageShape=['rounded','curved','square'].includes(c.siteImageShape)?c.siteImageShape:'';
     const imageEdges=imageShape&&`.hero:not(.hero-overlay) .hero-media,.about .media,.product .pimg,.work-gallery img{border-radius:${({rounded:'24px',curved:'32px 5px 32px 5px',square:'0'})[imageShape]};clip-path:none;overflow:hidden}`;
-    const themeColors=({ 'amber-emerald':{p:'#14564a',a:'#d49750',d:'#232a24',s:'#e0eadb',bg:'#fcf7ee',ink:'#202923',muted:'#45584d',line:'#dfd9c8'},'acid-block':{p:'#d8ed4b',a:'#2a50ae',d:'#18201f',s:'#edf6b4',bg:'#fbfbf1',ink:'#17201f',muted:'#48504a',line:'#303734'}, 'lavender-mist':{p:'#4d4073',a:'#6b5991',d:'#35294c',s:'#e3def7',bg:'#faf8fd',ink:'#282137',muted:'#564c66',line:'#dad3ea'},'warm-peach':{p:'#663c35',a:'#9c503d',d:'#432824',s:'#f3dcd4',bg:'#fff9f7',ink:'#322321',muted:'#634d48',line:'#edd7d0'}, 'ink-cream':{p:'#4b3228',a:'#9b4f36',d:'#352822',s:'#eee1cb',bg:'#fbf5e9',ink:'#32251e',muted:'#604b42',line:'#dfd0b8'}, 'cool-slate':{p:'#214667',a:'#42718b',d:'#192f48',s:'#dcebf2',bg:'#f2f7fa',ink:'#182e44',muted:'#3f5870',line:'#cbdce7'} })[c.siteTheme];
+    const themeColors=({
+      'pearl-prism':{p:'#3a4f94',a:'#9275c0',d:'#292b40',s:'#ece2fa',bg:'#fbf8f4',ink:'#242736',muted:'#4c4f63',line:'#d8d4e6'},
+      'glacier-lilac':{p:'#2c5887',a:'#8055a9',d:'#242d46',s:'#e0e6fa',bg:'#f5f8ff',ink:'#1d2940',muted:'#44536d',line:'#ced8eb'},
+      'citrus-paper':{p:'#df701e',a:'#a65b29',d:'#382a24',s:'#ffe1be',bg:'#fbf7ef',ink:'#2f241e',muted:'#604e45',line:'#e4d5c8'},
+      'colour-cut':{p:'#b72720',a:'#ffb92b',d:'#211818',s:'#ffecbe',bg:'#fff6e5',ink:'#251717',muted:'#69433c',line:'#412a26'}, 'amber-emerald':{p:'#14564a',a:'#d49750',d:'#232a24',s:'#e0eadb',bg:'#fcf7ee',ink:'#202923',muted:'#45584d',line:'#dfd9c8'},'acid-block':{p:'#d8ed4b',a:'#2a50ae',d:'#18201f',s:'#edf6b4',bg:'#fbfbf1',ink:'#17201f',muted:'#48504a',line:'#303734'}, 'lavender-mist':{p:'#4d4073',a:'#6b5991',d:'#35294c',s:'#e3def7',bg:'#faf8fd',ink:'#282137',muted:'#564c66',line:'#dad3ea'},'warm-peach':{p:'#663c35',a:'#9c503d',d:'#432824',s:'#f3dcd4',bg:'#fff9f7',ink:'#322321',muted:'#634d48',line:'#edd7d0'}, 'ink-cream':{p:'#4b3228',a:'#9b4f36',d:'#352822',s:'#eee1cb',bg:'#fbf5e9',ink:'#32251e',muted:'#604b42',line:'#dfd0b8'}, 'cool-slate':{p:'#214667',a:'#42718b',d:'#192f48',s:'#dcebf2',bg:'#f2f7fa',ink:'#182e44',muted:'#3f5870',line:'#cbdce7'} })[c.siteTheme];
     const theme=c.siteTheme==='sea-sun'?`:root{--p:#0e6457;--a:#e8bd46;--d:#143b36;--s:#d7eee5;--bg:#f5faf6;--ink:#162f2a;--muted:#3d5b52;--card:#ffffff;--line:#cce2d7}.site-nav{background:#f6fbf8}.site-nav .btn:not(.ghost),.actions .btn:not(.ghost),.product .btn,.catalog-product .btn{background:#0e6457;color:#fff;box-shadow:none}.eyebrow{color:#28645a}.hero:not(.hero-overlay) .hero-media{box-shadow:0 14px 34px #185c4730}.hero .art,.about .art,.product .art{background:linear-gradient(145deg,#d7eee5 12%,#94c8b1 71%,#f2d373 100%)}.hero .art .tile,.about .art .tile,.product .art .tile{background:linear-gradient(130deg,#f6dc85,#e6b339)}.cta-band,.site-footer{background:#0c4b40;color:#fff}.cta-band .btn:not(.ghost){background:#f2cb58;color:#16342c}.site-nav ul a.on{border-bottom:2px solid #d1a83a;color:#0c4f44}`:themeColors?` :root{--p:${themeColors.p};--a:${themeColors.a};--d:${themeColors.d};--s:${themeColors.s};--bg:${themeColors.bg};--ink:${themeColors.ink};--muted:${themeColors.muted};--card:#fff;--line:${themeColors.line}}.site-nav{background:${themeColors.bg}}.site-nav .btn:not(.ghost),.actions .btn:not(.ghost),.product .btn,.catalog-product .btn{background:${themeColors.p};color:${S.readableOn(themeColors.p)};box-shadow:none}.eyebrow{color:${S.contrast(themeColors.p,themeColors.bg)>=4.5?themeColors.p:themeColors.ink}}.cta-band,.site-footer{background:${themeColors.d};color:#fff}.cta-band .btn:not(.ghost){background:${themeColors.s};color:${themeColors.ink}}.site-nav ul a.on{border-bottom:2px solid ${themeColors.a};color:${S.contrast(themeColors.p,themeColors.bg)>=4.5?themeColors.p:themeColors.ink}}`:'';
-    const gradientTheme=({ 'lavender-mist':'linear-gradient(145deg,#f8f4ff,#dfd8f4 58%,#d5e6f0)', 'warm-peach':'linear-gradient(145deg,#fff6ee,#f4d8d4 60%,#f0dfed)' })[c.siteTheme];
+    const gradientTheme=({
+      'pearl-prism':'radial-gradient(ellipse at 16% 6%,#fffdf6 5%,transparent 62%),linear-gradient(139deg,#fcf7ec,#ece2fc 52%,#cce5fa)',
+      'glacier-lilac':'radial-gradient(ellipse at 82% 8%,#cfeef4 4%,transparent 63%),linear-gradient(146deg,#f5f8ff,#d4e7fa 46%,#e8d5fb)',
+      'citrus-paper':'linear-gradient(147deg,#fff8ed 8%,#fae7d1 56%,#ffcd96)',
+      'lavender-mist':'linear-gradient(145deg,#f8f4ff,#dfd8f4 58%,#d5e6f0)', 'warm-peach':'linear-gradient(145deg,#fff6ee,#f4d8d4 60%,#f0dfed)' })[c.siteTheme];
     const gradientCss=gradientTheme?`.site-fluid .hero-media,.site-fluid #features .card{background:${gradientTheme}}.site-fluid #features .card{border:1px solid var(--line);border-radius:16px;box-shadow:inset 0 1px 0 #fffc,0 10px 22px #17213c10}.site-fluid #features .card:nth-child(2n){background:linear-gradient(145deg,var(--card),var(--s));}.site-fluid #features .card:nth-child(3n){background:linear-gradient(145deg,var(--card),color-mix(in srgb,var(--card) 80%,var(--a)));}.site-fluid .hero-media .art:not(.cover-sample){background:${gradientTheme}}`:'';
     const nightTheme=c.siteTheme==='night-violet'?`:root{--bg:#111119;--ink:#f5f1fa;--muted:#cec7d6;--card:#1d1b26;--p:#c9b0fb;--a:#e6a977;--d:#111119;--s:#2d243c;--line:#383143;--accent-ink:#d3befb;--accent-on-white:#211a31}.site-nav{background:#14131b}.site-fluid :is(.site-nav,.hero,.product) .btn:not(.ghost){color:#181221;background-color:var(--p)}.site-fluid .hero:not(.hero-overlay) .hero-media{border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 48px #08051165}.site-fluid .hero.hero-split h1{letter-spacing:-.055em}.site-fluid .site-footer{background:#15131c;color:var(--ink)}.site-fluid .site-footer p,.site-fluid .site-footer a{color:var(--ink)}.site-fluid .art:not(.cover-sample){background:linear-gradient(144deg,#171522,#38244d)}`:'';
     const head = (title) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(c.description)}">
@@ -262,9 +273,37 @@ nav ul a.on{opacity:1;color:var(--p)}
     .site-fluid.site-card-finish-clay :is(.card:not(.hl),.product,.catalog-product){background:var(--card);background:linear-gradient(150deg,var(--card),color-mix(in srgb,var(--card) 94%,var(--s)));border-color:var(--line);box-shadow:inset 0 1px 0 #fff2,0 7px 20px #00000018}
     .site-fluid.site-card-finish-gloss :is(.card:not(.hl),.product,.catalog-product){background:var(--card);background:linear-gradient(146deg,var(--card) 15%,color-mix(in srgb,var(--card) 95%,var(--p)) 52%,color-mix(in srgb,var(--card) 91%,var(--a)));border-color:var(--line);box-shadow:inset 0 1px 0 #fff3,0 5px 16px #00000016}
     .site-fluid.site-card-finish-pinned :is(.card:not(.hl),.product,.catalog-product){background:var(--card);background:linear-gradient(var(--a),var(--a)) no-repeat top 0 left 18px / 22px 3px,var(--card);border-color:var(--line)}
+    .site-fluid.site-card-finish-liquid-glass :is(#features .card,.role-work .card,.product){color:var(--ink);background:var(--card);border:1px solid color-mix(in srgb,var(--ink) 24%,transparent);border-radius:22px;box-shadow:inset 0 1px 1px #fffd,0 10px 25px #19233c20}
+    @supports(backdrop-filter:blur(2px)){.site-fluid.site-card-finish-liquid-glass :is(#features .card,.role-work .card,.product){background:radial-gradient(ellipse at 20% 0%,#fff3,transparent 64%),linear-gradient(152deg,color-mix(in srgb,var(--card) 94%,var(--s)),color-mix(in srgb,var(--card) 86%,var(--a)));backdrop-filter:blur(12px) saturate(1.08);background-clip:padding-box}}
     .site-fluid.site-card-finish-glass :is(#features .card,.product){border:1px solid #ffffffb0;border-radius:18px;box-shadow:inset 0 1px 1px #fffc,0 8px 21px #48406317;background-clip:padding-box;backdrop-filter:blur(10px);color:var(--ink)}
     .site-starter-pastel-glass-shop .hero-media{border-radius:18px;box-shadow:0 20px 40px #513d6b26}.site-starter-pastel-glass-shop .hero .actions .btn{border-radius:12px}.site-starter-amber-freelancer .hero:not(.hero-overlay) .hero-media{border-radius:30px 30px 13px 13px}.site-starter-amber-freelancer .hero h1{letter-spacing:-.04em}.site-starter-amber-freelancer #features h3{font-size:1.36rem}
 
+    .b2b-links .wrap{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:start;gap:clamp(18px,4vw,55px)}
+    .b2b-links h2{max-width:14ch}.b2b-path-list{display:grid;grid-template-columns:minmax(0,1fr);margin:0;padding:0;list-style:none;min-width:0}
+    .b2b-path-list a{display:flex;justify-content:space-between;gap:10px;align-items:center;text-decoration:none;padding:16px 4px;border-block-start:1px solid var(--line);font-weight:740;overflow-wrap:anywhere}
+    .b2b-path-list a:hover,.b2b-path-list a:focus-visible{color:var(--accent-ink);text-decoration:underline}
+    .site-starter-creative-agency .b2b-links .wrap{align-items:center}.site-starter-property-advisory .b2b-path-list{border:1px solid var(--line);border-radius:12px;padding-inline:12px}.site-starter-property-advisory .b2b-path-list li:first-child a{border-block-start:0}
+    .site-starter-consultation-landing .b2b-links{background:var(--card)}.site-starter-consultation-landing .hero .actions .ghost{display:none}
+    @media(max-width:780px){.b2b-links .wrap{grid-template-columns:minmax(0,1fr);gap:12px}.b2b-path-list a{padding-block:13px;min-height:44px}}
+    .site-fluid.site-button-liquid-glass :is(.site-nav,.hero,.product,.catalog-product,.cta-band,.site-custom-page) .btn:not(.ghost){
+      color:#192038;background:#f5f6fc;border:1px solid #697690;border-radius:999px;font-weight:800;min-block-size:42px;
+      box-shadow:inset 0 1px 0 #fff,0 5px 14px #232c4b30;
+    }
+    @supports (backdrop-filter:blur(2px)){
+      .site-fluid.site-button-liquid-glass :is(.site-nav,.hero,.product,.catalog-product,.cta-band,.site-custom-page) .btn:not(.ghost){
+        background:radial-gradient(ellipse at 18% 0%,#fff 4%,transparent 55%),linear-gradient(144deg,#fbfbfff2,color-mix(in srgb,#fff 84%,var(--p)) 62%,color-mix(in srgb,#fff 83%,var(--a)));
+        background-clip:padding-box;backdrop-filter:blur(10px) saturate(1.17);
+      }
+    }
+    .site-fluid.site-button-raised-outline :is(.site-nav,.hero,.product,.catalog-product,.cta-band,.site-custom-page) .btn:not(.ghost){
+      color:var(--ink);background:var(--card);border:2px solid currentColor;border-radius:9px;font-weight:820;min-block-size:42px;
+      box-shadow:inset 0 1px 0 #fff7,0 4px 0 var(--ink);
+    }
+    .site-fluid:is(.site-button-liquid-glass,.site-button-raised-outline) .btn:not(.ghost):focus-visible{outline:2px solid currentColor;outline-offset:3px}
+    .site-fluid.site-button-raised-outline .btn:not(.ghost):active{transform:translateY(2px);box-shadow:inset 0 1px 0 #fff7,0 2px 0 var(--ink)}
+    .site-fluid.site-portrait-grid-portrait :is(.work-gallery,.role-work) figure.card img{width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;object-position:center 35%}
+    .site-fluid.site-portrait-grid-uncropped :is(.work-gallery,.role-work) figure.card img{width:100%;height:auto;aspect-ratio:auto;object-fit:contain;max-height:none}
+    .site-fluid:is(.site-portrait-grid-portrait,.site-portrait-grid-uncropped) :is(.work-gallery,.role-work) .grid>figure.card{grid-column:auto;grid-row:auto;min-width:0}
     .site-layout :is(#features,.role-work) .grid{min-width:0}
     .site-layout .hero:not(.hero-overlay){display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"intro visual";text-align:start;min-width:0}
     .site-layout .hero:not(.hero-overlay)>div:has(>h1){grid-area:intro;min-width:0;max-width:none;text-align:start;margin:0}
@@ -318,14 +357,30 @@ nav ul a.on{opacity:1;color:var(--p)}
       .site-layout-family-neo:not(.hero-frame-full) .hero:not(.hero-overlay) .hero-media{box-shadow:4px 4px 0 var(--ink);margin-inline-end:5px}
       .site-layout-family-neo :is(#features,.role-work) .grid>.card{margin-inline-end:4px}
     }
-</style><style id="site-visual-theme">${theme}${imageEdges||''}${gradientCss}${nightTheme}</style></head><body class="site-fluid ${layoutFamily?'site-layout site-layout-family-'+layoutFamily:''} portfolio-look-${portfolioLook||'default'} ${role?`site-role site-role-${starter?.role||"custom"} site-role-layout-${v}`:''} site-starter-${starter?.id||'none'} site-direction-${directionId} site-card-finish-${cardFinish} hero-focal-${heroFocus} site-button-${['gloss','clay','quiet'].includes(c.siteButtonLook)?c.siteButtonLook:'default'} site-menu-font-${menuType} site-card-size-${compactCards?'compact':'regular'} hero-frame-${heroFrame||'default'} site-shape-${shape} site-depth-${c.siteCardDepth==='raised'?'raised':c.siteCardDepth==='flat'?'flat':'lite'}">`;
+    .site-fluid .hero:not(.hero-overlay) .hero-media.portrait-grid{position:relative;display:grid;place-items:center;isolation:isolate;aspect-ratio:4/3;min-height:245px;border-radius:18px;overflow:hidden;background:radial-gradient(ellipse at 78% 16%,color-mix(in srgb,var(--a) 62%,white),transparent 66%),linear-gradient(145deg,var(--d),var(--p));clip-path:none}
+    .portrait-grid::before{content:"";position:absolute;inset:8%;z-index:-1;border:1px solid #fff9;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#fff8 calc(25% - 1px) 25%),repeating-linear-gradient(0deg,transparent 0 calc(25% - 1px),#fff8 calc(25% - 1px) 25%);pointer-events:none}
+    .site-fluid .hero .portrait-grid>img{display:block;width:min(58%,430px);height:82%;max-height:82%;object-fit:contain;object-position:50% 50%;filter:drop-shadow(0 8px 14px #0004);margin:0 0 6%}
+    .portrait-grid-label{position:absolute;max-width:80%;left:50%;bottom:11%;transform:translateX(-50%);text-align:center;color:#fff;background:#191420;padding:.24em .5em .31em;overflow-wrap:anywhere;font-family:var(--h);line-height:1;font-size:clamp(1.5rem,5vw,3.2rem);letter-spacing:-.035em;box-shadow:0 4px 11px #0004}
+    @media(max-width:580px){.site-fluid .hero:not(.hero-overlay) .hero-media.portrait-grid{aspect-ratio:1/1;min-height:0}}
+    .shop-product-detail{display:grid;grid-template-columns:minmax(0,1.03fr) minmax(0,1fr);align-items:start;gap:clamp(18px,4vw,62px)}
+    .shop-detail-media{border-radius:18px;overflow:hidden;background:var(--card);min-width:0}
+    .shop-detail-media img{width:100%;height:auto;object-fit:contain;max-height:640px}
+    .shop-detail-copy{min-width:0;overflow-wrap:anywhere}.shop-detail-copy dt{font-weight:700}.shop-detail-copy dd{margin:0 0 14px;color:var(--muted);white-space:pre-line}
+    .shop-links{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 0}.shop-links .btn{white-space:normal}
+    .shop-policies{display:flex;flex-wrap:wrap;gap:10px 18px;margin:18px 0}.shop-policy p{white-space:pre-line;overflow-wrap:anywhere}
+    .shop-nav-note{margin-top:11px}.site-shop-restaurant #shop .product:first-child .pimg{aspect-ratio:2/1}
+    .site-shop-textile #shop .pimg{aspect-ratio:4/3}.site-shop-furniture #shop .product:first-child .pimg{aspect-ratio:8/5}
+    .site-shop-digital #shop .pimg{aspect-ratio:5/3}.site-shop-skincare #shop .pimg{aspect-ratio:4/3}
+    .site-shop-restaurant #features .grid{gap:10px}.site-shop-restaurant #features .card{border-radius:12px}
+    @media(max-width:680px){.shop-product-detail{grid-template-columns:minmax(0,1fr)}}
+</style><style id="site-visual-theme">${theme}${imageEdges||''}${gradientCss}${nightTheme}</style></head><body class="site-fluid ${layoutFamily?'site-layout site-layout-family-'+layoutFamily:''} portfolio-look-${portfolioLook||'default'} ${role?`site-role site-role-${starter?.role||"custom"} site-role-layout-${v}`:''} site-starter-${starter?.id||'none'} site-direction-${directionId} site-shop-${shop?.key||'none'} site-card-finish-${cardFinish} hero-focal-${heroFocus} site-button-${['gloss','clay','quiet','liquid-glass','raised-outline'].includes(c.siteButtonLook)?c.siteButtonLook:'default'} site-portrait-grid-${portfolio&&['portrait','uncropped'].includes(c.sitePortraitGrid)?c.sitePortraitGrid:'default'} site-menu-font-${menuType} site-card-size-${compactCards?'compact':'regular'} hero-frame-${heroFrame||'default'} site-shape-${shape} site-depth-${c.siteCardDepth==='raised'?'raised':c.siteCardDepth==='flat'?'flat':'lite'}">`;
     const layout=['split','centered','catalog'][v];
-    const navLinks=[['index.html','Home'],['about.html','About'],...(role?[['work.html',role.page]]:storefrontLink?[['index.html#shop','Shop']]:b2b||portfolio||lead?[['index.html#features',personal?'Experience':portfolio&&portfolioMode!=='freelance'?'Work':lead?'Benefits':'Services']]:[['index.html#features','Features']]),['contact.html','Contact'],...(commerce?[['cart.html','Cart'],...(page==='checkout'?[['checkout.html','Checkout']]:[])]:[]),...(c.siteDetails==='show'?[['index.html#features','Details']]:[]),...customPages.map(p=>[p.file,p.title])];
+    const navLinks=[['index.html','Home'],['about.html','About'],...(role?[['work.html',role.page]]:b2bPlan?[['index.html#features',b2bPlan.nav]]:storefrontLink?[['index.html#shop',shop?.nav||'Shop']]:b2b||portfolio||lead?[['index.html#features',personal?'Experience':portfolio&&portfolioMode!=='freelance'?'Work':lead?'Benefits':'Services']]:[['index.html#features','Features']]),['contact.html','Contact'],...(commerce?[['cart.html','Cart'],...(page==='checkout'?[['checkout.html','Checkout']]:[])]:[]),...(c.siteDetails==='show'?[['index.html#features','Details']]:[]),...customPages.map(p=>[p.file,p.title])];
     const linkMarkup=(h,t)=>{const active=openCustom?.file===h||Object.hasOwn({index:'index.html',about:'about.html',contact:'contact.html',work:'work.html',cart:'cart.html',checkout:'checkout.html'},page)&&({index:'index.html',about:'about.html',contact:'contact.html',work:'work.html',cart:'cart.html',checkout:'checkout.html'}[page]===h);return `<a href="${h}"${active?' class="on" aria-current="page"':''}>${esc(t)}</a>`;};
     const menu=navLinks.map(([href,label])=>`<li>${linkMarkup(href,label)}</li>`).join('');
-    const nav=`<nav class="nav-${layout} site-nav site-nav-${navMode}${b2b&&page==='index'?' site-nav-single-cta':''}" aria-label="Main navigation"><div class="wrap"><a class="brand" href="index.html">${brandIcon}<span>${esc(c.brand)}</span></a><ul class="site-menu">${menu}</ul><details class="site-drawer"><summary aria-label="Open navigation"><span aria-hidden="true">☰</span> Menu</summary><ul>${menu}</ul></details>${commerce?'<a class="btn" data-cart-link href="cart.html">Cart (0)</a>':b2b?`<a class="btn" href="${esc(booking)}">${booking==='contact.html'?'Request a meeting':'Book a meeting'}</a>`:`<a class="btn" href="${storefrontLink?'index.html#shop':'contact.html'}">${storefrontLink?'Shop':b2c?'Contact':'Get started'}</a>`}</div></nav>`;
+    const nav=`<nav class="nav-${layout} site-nav site-nav-${navMode}${b2b&&page==='index'?' site-nav-single-cta':''}" aria-label="Main navigation"><div class="wrap"><a class="brand" href="index.html">${brandIcon}<span>${esc(c.brand)}</span></a><ul class="site-menu">${menu}</ul><details class="site-drawer"><summary aria-label="Open navigation"><span aria-hidden="true">☰</span> Menu</summary><ul>${menu}</ul></details>${commerce?'<a class="btn" data-cart-link href="cart.html">Cart (0)</a>':b2b?`<a class="btn" href="${esc(booking)}">${booking==='contact.html'?'Request a meeting':'Book a meeting'}</a>`:`<a class="btn" href="${storefrontLink?'index.html#shop':'contact.html'}">${storefrontLink?(shop?.nav||'Shop'):b2c?'Contact':'Get started'}</a>`}</div></nav>`;
     const footerEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.siteFooterEmail||'')?String(c.siteFooterEmail).slice(0,120):'';
-    const footLegal=legalTargets(c);
+    const footLegal=[...legalTargets(c),...shopPolicies];
     const footWhatsApp=String(c.siteWhatsApp||'').trim().replace(/[+() .-]/g,'');
     const footer=`<footer class="site-footer"><div class="wrap"><div class="site-footer-main"><div><p class="site-footer-logo">${logoSrc?`<img class="brand-logo" src="${esc(logoSrc)}" alt="">`:''}<strong>${esc(c.brand)}</strong></p>${c.siteFooterText?`<p class="site-footer-note">${esc(String(c.siteFooterText).slice(0,250))}</p>`:''}</div><div class="site-footer-links"><b>Explore</b><div class="site-footer-nav" aria-label="Footer navigation">${navLinks.filter(([h])=>!h.includes('#')).map(([h,t])=>linkMarkup(h,t)).join('')}</div></div>${footerEmail||(c.siteFooterWhatsapp==='show'&&/^[1-9]\d{7,14}$/.test(footWhatsApp))?`<div class="site-footer-contact"><b>Contact</b>${footerEmail?`<a href="mailto:${esc(footerEmail)}">${esc(footerEmail)}</a>`:''}${c.siteFooterWhatsapp==='show'&&/^[1-9]\d{7,14}$/.test(footWhatsApp)?`<a href="https://wa.me/${footWhatsApp}" rel="noopener noreferrer">WhatsApp</a>`:''}</div>`:''}${socialLinks.length?`<div class="social-links" aria-label="Social profiles">${socialLinks.map(([label,icon,href])=>`<a href="${esc(href)}" aria-label="${esc(label)}" title="${esc(label)}" target="_blank" rel="noopener noreferrer">${esc(icon)}</a>`).join('')}</div>`:''}</div><div class="site-footer-legal"><span>© ${year} ${esc(c.brand)}</span>${footLegal.length?`<div class="site-footer-nav">${footLegal.map(x=>`<a href="${esc(x.link)}"${page===x.page&&!x.url?' aria-current="page"':''}>${x.title}</a>`).join('')}</div>`: ''}</div></div></footer>${script}</body></html>`;
     const quotes = c.siteTestimonial?`<section class="quotes" id="testimonials"><div class="wrap"><div class="eyebrow">Testimonial</div><figure class="card"><blockquote>${esc(String(c.siteTestimonial).slice(0,800))}</blockquote>${c.siteTestimonialBy?`<cite>${esc(String(c.siteTestimonialBy).slice(0,120))}</cite>`:''}</figure></div></section>`:''; // Historical layouts included demo endorsements. Never ship those as public claims.
@@ -357,6 +412,9 @@ nav ul a.on{opacity:1;color:var(--p)}
     if(portfolio&&page==='about'){
       return head('About '+c.brand)+nav+`<main class="wrap"><header class="page-hero"><div class="eyebrow">About</div><h1>${esc(c.brand)}</h1><p>${esc(c.description)}</p></header>${showAbout&&photo2?`<section><div class="about"><div class="media">${img(photo2,'','About '+c.brand)}</div></div></section>`:''}</main>`+footer;
     }
+    if(b2bPlan&&page==='about'){
+      return head('About '+c.brand)+nav+`<main class="wrap"><header class="page-hero"><div class="eyebrow">${esc(b2bPlan.eyebrow)}</div><h1>${esc(c.brand)}</h1><p>${esc(c.description)}</p></header>${showAbout&&photo2?`<section><div class="about"><div class="media">${img(photo2,'','About '+c.brand)}</div></div></section>`:''}<section class="site-custom-content"><a class="btn" href="${esc(booking)}">${booking==='contact.html'?'Send an inquiry':'Book a consultation'}</a></section></main>`+footer;
+    }
     if (page === 'about') {
       const values = [['Craft', 'We sweat the details so every touchpoint feels considered.', 'diamond'], ['Clarity', 'Simple, honest communication from first idea to launch.', 'bulb'], ['Care', 'Built around real people, their goals and their time.', 'heart']];
       const team = [['Jordan Avery', 'Founder & Creative Director'], ['Mia Chen', 'Head of Design'], ['Leo Martins', 'Client Success']];
@@ -366,9 +424,13 @@ nav ul a.on{opacity:1;color:var(--p)}
 ${b2b||b2c?'':`<section><div class="wrap"><div class="eyebrow">Team</div><h2>The people behind the work.</h2><div class="team">${team.map(([n, r]) => `<div class="card member"><div class="avatar">${esc(S.initials(n))}</div><h3>${n}</h3><p>${r}</p></div>`).join('')}</div><p style="margin-top:14px;font-size:.85rem">Sample team — replace with your real team.</p></div></section>`}${quotes}${ctaBand}` + footer;
     }
     if(personal&&page==='contact')return head('Contact '+c.brand)+nav+`<main class="wrap"><header class="page-hero"><div class="eyebrow">Contact</div><h1>Get in touch</h1><p>For study, work, or collaboration inquiries.</p></header><section>${c.email&&c.email!=='hello@example.com'?`<a class="btn" href="mailto:${mail}">Email ${esc(c.brand)}</a>`:''}</section></main>`+footer;
-    if((studio||showcase||warm)&&page==='contact'){
+    if(shop&&page==='contact'){
+      const contact=productDestination(c),configured=typeof c.email==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)&&c.email!=='hello@example.com';
+      return head('Contact '+c.brand)+nav+`<main class="wrap"><header class="page-hero"><div class="eyebrow">Contact</div><h1>${esc(c.brand)}</h1></header><section><div class="shop-links">${configured?`<a class="btn" href="mailto:${mail}">Send an email</a>`:''}${contact.href!=='contact.html'?`<a class="btn ghost" href="${esc(contact.href)}" rel="noopener noreferrer">${esc(contact.label)}</a>`:''}<a class="btn ghost" href="index.html#shop">Back to ${esc(shop.nav.toLowerCase())}</a></div></section>${faqHtml}</main>`+footer;
+    }
+    if((studio||showcase||warm||b2bPlan)&&page==='contact'){
       const email=typeof c.email==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)&&c.email!=='hello@example.com';
-      return head('Contact '+c.brand)+nav+`<main class="wrap"><header class="page-hero"><div class="eyebrow">Contact</div><h1>Talk with ${esc(c.brand)}.</h1></header>${email?`<section><a class="btn" href="mailto:${mail}">Send an email</a></section>`:''}${faqHtml}</main>`+footer;
+      return head('Contact '+c.brand)+nav+`<main class="wrap"><header class="page-hero"><div class="eyebrow">Contact</div><h1>Talk with ${esc(c.brand)}.</h1></header>${email||b2bPlan&&(booking!=='contact.html'||!email)?`<section class="site-custom-content">${email?`<a class="btn" href="mailto:${mail}">Send an email</a>` :''}${b2bPlan&&booking!=='contact.html'?`<a class="btn ghost" href="${esc(booking)}">Book a consultation</a>` :''}${b2bPlan&&!email&&booking==='contact.html'?'<p>Add a real contact email before publishing this template.</p>':''}</section>`:''}${faqHtml}</main>`+footer;
     }
     if (page === 'contact') {
       return head(`Contact ${c.brand}`) + nav + `<header class="wrap page-hero"><div class="eyebrow">Contact us</div><h1>Let’s talk.</h1><p>Questions, custom work or partnerships — send a message and we’ll reply within one business day.</p></header>
@@ -376,16 +438,43 @@ ${b2b||b2c?'':`<section><div class="wrap"><div class="eyebrow">Team</div><h2>The
 <section><div class="wrap"><div class="map" role="img" aria-label="Map placeholder — replace with your location">${iconSvg('pin', pal.p, pal.a, '#ffffff').replace('class="ic"', 'class="ic pin"')}</div></div></section>${faqHtml}` + footer;
     }
     const prods = (portfolio?[]:Array.isArray(c.products) ? c.products.map(p=>p||{}) : commerce || b2c ? [] : [['Signature Kit', '$49', '$69'], ['Starter Pack', '$29', ''], ['Pro Bundle', '$99', '$129'], ['Gift Card', '$25', '']].map(([name, price, old], i) => ({ name, price, old, photo: (c.photos || [])[i + 1] }))).slice(0, 12);
-    const productCards=prods.map((pr,i)=>({pr,i})).filter(x=>!showcase||typeof x.pr.name==='string'&&!!x.pr.name.trim());
+    const productCards=prods.map((pr,i)=>({pr,i})).filter(x=>!(showcase||shop)||typeof x.pr.name==='string'&&!!x.pr.name.trim());
     const productArt=(pr)=>{const visual=!pr.photo&&starter&&pr.starterArt===starter.art&&S.starterIllustration(pr.starterArt,pr.starterArtIndex);return visual?`<div class="starter-artwork">${visual}<span>Sample illustration · replace with your product</span></div>`:img(pr.photo,'',pr.name);};
-    const products=showcase&&!productCards.length?'':`<section id="shop"><div class="wrap"><div class="eyebrow">${portfolio ? 'Services' : 'Shop'}</div><h2>${portfolio ? 'Ways to work together.' : starter?.id==='restaurant'?'Menu':starter?.id==='skincare'?'The collection':starter?.id==='furniture'?'Furniture collection':showcase?'Product collection':b2c?'Shop products.':'Bestsellers.'}</h2><div class="products products-${layout} site-display-${productStyle}"${productStyle==='slides'?' tabindex="0" aria-label="Products: scroll to browse"':''}>${productCards.map(({pr,i}) => `<article class="product">${pr.photo||(starter&&pr.starterArt===starter.art)||(!b2c&&c.siteProductImages!=='none')?`<div class="pimg">${c.siteCardLink==='image'?`<a href="${esc(productDestination(c,pr.name).href)}" aria-label="${esc(productDestination(c,pr.name).label+' '+pr.name)}">${productArt(pr)}</a>`:productArt(pr)}</div>`:''}<div class="pbody"><h3>${esc(pr.name)}</h3><p>${esc(pr.description||(!commerce&&!b2c?entries[i % entries.length].detail:''))}</p>${!showcase||String(pr.price??'').trim()?`<div><span class="pprice">${esc(commerce&&cartProducts.some(x=>x.id===i)?currency+' '+pr.price:pr.price)}</span>${pr.old?`<span class="old">${esc(pr.old)}</span>`:''}</div>`:''}${commerce&&cartProducts.some(x=>x.id===i)?`<button class="btn" type="button" data-cart-add="${i}">Add to cart</button>`:`<a class="btn" href="${esc(productDestination(c,pr.name).href)}"${c.siteOrderMode&&productDestination(c,pr.name).href!=='contact.html'?' target="_blank" rel="noopener noreferrer"':''}>${esc(productDestination(c,pr.name).label)}</a>`}</div></article>`).join('')}</div><p id="cartStatus" role="status"></p>${showcase?'':'<p style="margin-top:12px;font-size:.85rem">Click a product photo or price in ✎ Edit mode to change it.</p>'}</div></section>`;
+    const orderAction=(pr,i)=>{
+      const dest=productDestination(c,pr.name),cart=commerce&&cartProducts.some(x=>x.id===i);
+      return cart?`<button class="btn" type="button" data-cart-add="${i}">Add to cart</button>`:
+       `<a class="btn" href="${esc(dest.href)}"${c.siteOrderMode&&dest.href!=='contact.html'?' target="_blank" rel="noopener noreferrer"':''}>${esc(dest.label)}</a>`;
+    };
+    const priceMarkup=(pr,i)=>{
+      const value=String(pr.price??'').trim();if(!value)return '';
+      return `<div><span class="pprice">${esc((shop||commerce)&&orderPrice(value)!==null?currency+' '+value:value)}</span>${pr.old?`<span class="old">${esc(pr.old)}</span>`:''}</div>`;
+    };
+    const hasProductArt=pr=>pr.photo||(starter&&pr.starterArt===starter.art)||(!b2c&&c.siteProductImages!=='none');
+    const policyLinks=shopPolicies.length?`<div class="shop-policies" aria-label="Store policies">${shopPolicies.map(p=>`<a href="${esc(p.file)}">${esc(p.title)}</a>`).join('')}</div>`:'';
+    if(openShopPolicy){
+      const title=openShopPolicy.title;
+      return head(title+' | '+c.brand)+nav+`<main class="wrap shop-policy"><header class="page-hero"><div class="eyebrow">${esc(c.brand)}</div><h1>${esc(title)}</h1></header><section class="card"><p>${esc(openShopPolicy.content)}</p><a href="index.html#shop">Return to the collection</a></section></main>`+footer;
+    }
+    if(openProduct){
+      const pr=prods[openProduct.i];
+      const details=shop.fields.map((title,j)=>[title,String(pr['shopDetail'+(j+1)]??'').trim().slice(0,1600)]).filter(([,text])=>text);
+      const media=hasProductArt(pr)?`<div class="shop-detail-media">${productArt(pr)}</div>`:'';
+      return head(openProduct.title+' | '+c.brand)+nav+`<main class="wrap"><header class="page-hero"><a href="index.html#shop">← Back to ${esc(shop.nav.toLowerCase())}</a><h1>${esc(openProduct.title)}</h1></header><section class="shop-product-detail${media?'':' shop-detail-no-media'}">${media}<div class="shop-detail-copy"><p>${esc(pr.description||'')}</p>${priceMarkup(pr,openProduct.i)}${details.length?`<dl>${details.map(([title,text])=>`<dt>${esc(title)}</dt><dd>${esc(text)}</dd>`).join('')}</dl>`:''}<div class="shop-links">${orderAction(pr,openProduct.i)}</div>${policyLinks}<p id="cartStatus" role="status"></p></div></section></main>`+footer;
+    }
+    const productCardsHtml=productCards.map(({pr,i})=>{
+      const details=shopProducts.find(p=>p.i===i),dest=productDestination(c,pr.name),href=details?.file||dest.href;
+      const image=hasProductArt(pr)?`<div class="pimg">${c.siteCardLink==='image'?`<a href="${esc(href)}" aria-label="${esc((details?'View details: ':dest.label+' ')+pr.name)}">${productArt(pr)}</a>`:productArt(pr)}</div>`:'';
+      const action=details?`<a class="btn" href="${esc(details.file)}">View details</a>${commerce&&cartProducts.some(x=>x.id===i)?orderAction(pr,i):''}`:orderAction(pr,i);
+      return `<article class="product">${image}<div class="pbody"><h3>${esc(pr.name)}</h3><p>${esc(pr.description||(!commerce&&!b2c?entries[i % entries.length].detail:''))}</p>${priceMarkup(pr,i)}<div class="shop-links">${action}</div></div></article>`;
+    }).join('');
+    const products=(showcase||shop)&&!productCards.length?'':`<section id="shop"><div class="wrap"><div class="eyebrow">${portfolio?'Services':shop?.nav||'Shop'}</div><h2>${portfolio?'Ways to work together.':shop?.shop||(showcase?'Product collection':b2c?'Shop products.':'Bestsellers.')}</h2>${shop?`<p class="shop-nav-note">${esc(shop.lead)}</p>`:''}<div class="products products-${layout} site-display-${productStyle}"${productStyle==='slides'?' tabindex="0" aria-label="Products: scroll to browse"':''}>${productCardsHtml}</div><p id="cartStatus" role="status"></p>${policyLinks}${showcase||shop?'':'<p style="margin-top:12px;font-size:.85rem">Click a product photo or price in ✎ Edit mode to change it.</p>'}</div></section>`;
     const homeSections = { hero: null, logos: null, features: null, products, about: null, quotes, pricing: null, faq: faqHtml, cta: ctaBand };
     return head(`${c.brand} — ${c.headline}`) + nav + (() => {
       const parts = {};
-      const leadHref=role?'work.html':b2b?booking:storefrontLink?'index.html#shop':'contact.html';
-      const leadLabel=role?'View '+role.page.toLowerCase():studio?(booking!=='contact.html'?'Book a consultation':'Send an inquiry'):b2b?(booking==='contact.html'?'Request a meeting':'Book a meeting'):storefrontLink?(starter?.id==='restaurant'?'View the menu':showcase?'Browse products':'Shop products'):b2c?'Get in touch':portfolio&&(!c.cta||c.cta==='Explore the collection')?'Get in touch':c.cta;
+      const leadHref=role?'work.html':b2b||b2bPlan?booking:storefrontLink?'index.html#shop':'contact.html';
+      const leadLabel=b2bPlan?(booking!=='contact.html'?'Book a consultation':c.cta||'Send an inquiry'):role?'View '+role.page.toLowerCase():studio?(booking!=='contact.html'?'Book a consultation':'Send an inquiry'):b2b?(booking==='contact.html'?'Request a meeting':'Book a meeting'):storefrontLink?(shop?.cta||(showcase?'Browse products':'Shop products')):b2c?'Get in touch':portfolio&&(!c.cta||c.cta==='Explore the collection')?'Get in touch':c.cta;
       const copy=`<div class="eyebrow">${esc(c.audience)}</div><h1>${esc(c.headline)}</h1><p>${esc(c.description)}</p>${poster&&price&&!showcase&&!studio?`<p class="hero-price">${esc(price)}</p>`:''}<div class="actions"><a class="btn" href="${esc(leadHref)}">${esc(leadLabel)} →</a>${quiet||studio||showcase?'':`<a class="btn ghost" href="about.html">${warm?'About my work':'About us'}</a>`}</div>`;
-      const heroMedia=showHero?`<div class="hero-media"${personal?' data-personal-hero=""':''}>${photo?img(photo,personal?(c.siteProfilePhoto?'profile-photo':'portfolio-artwork'):'',personal?(c.siteProfilePhoto?'Photo of '+c.brand:'Portfolio artwork'):c.headline):coverArt()}</div>`:'';
+      const heroMedia=showHero?portraitGrid?`<div class="hero-media portrait-grid"${personal?' data-personal-hero=""':''}>${photo?img(photo,'portrait-user-photo',c.brand||'Portfolio photo'):''}${String(c.sitePortraitLabel??'Portfolio').trim()?`<span class="portrait-grid-label">${esc(String(c.sitePortraitLabel??'Portfolio').slice(0,64))}</span>`:''}</div>`:`<div class="hero-media"${personal?' data-personal-hero=""':''}>${photo?img(photo,personal?(c.siteProfilePhoto?'profile-photo':'portfolio-artwork'):'',personal?(c.siteProfilePhoto?'Photo of '+c.brand:'Portfolio artwork'):c.headline):coverArt()}</div>`:'';
       const actual=c.products?.[0], picked=actual?.name||c.brand, pickedPrice=actual?.price||price;
       const call=productDestination(c,picked), catalogPreview=!showcase&&!portfolio&&!b2b&&pickedPrice?`<div class="catalog-product"><div><strong>${esc(picked)}</strong><br>${esc(pickedPrice)}</div><a class="btn" href="${esc(call.href)}">${esc(call.label)}</a></div>`:'';
       parts.hero = heroOverlay?`<header class="wrap hero hero-overlay" id="top">${heroMedia}<div class="overlay-copy">${copy}</div></header>`:v===1
@@ -394,7 +483,7 @@ ${b2b||b2c?'':`<section><div class="wrap"><div class="eyebrow">Team</div><h2>The
           ? `<header class="wrap hero${showHero?'':' no-hero-media'} hero-catalog" id="top"><div>${copy}</div><div class="catalog-rail">${heroMedia}${catalogPreview}</div></header>`
           : `<header class="wrap hero${showHero?'':' no-hero-media'} hero-split" id="top"><div>${copy}</div>${heroMedia}</header>`;
       parts.logos = `<div class="logos"><div class="wrap"><span>Northwind</span><span>Lumen</span><span>Atlas &amp; Co</span><span>Veridian</span><span>Kestrel</span></div></div>`;
-      parts.features = `<section id="features"><div class="wrap"><div class="eyebrow">${portfolio ? 'Selected work' : b2b?'Professional services':'Features'}</div><h2>${portfolio ? 'Projects with purpose.' : b2b?'How we can help.':'Everything you need, beautifully done.'}</h2><div class="grid">${entries.map((e, i) => `<article class="card"><div class="badge">${icon3d(icons[i], pal)}</div><h3>${esc(e.title)}</h3><p>${esc(e.detail)}</p></article>`).join('')}</div></div></section>`;
+      parts.features = `<section id="features"><div class="wrap"><div class="eyebrow">${b2bPlan?esc(b2bPlan.eyebrow):portfolio ? 'Selected work' : b2b?'Professional services':'Features'}</div><h2>${b2bPlan?esc(b2bPlan.heading):portfolio ? 'Projects with purpose.' : b2b?'How we can help.':'Everything you need, beautifully done.'}</h2><div class="grid">${entries.map((e, i) => `<article class="card"><div class="badge">${icon3d(icons[i], pal)}</div><h3>${esc(e.title)}</h3><p>${esc(e.detail)}</p></article>`).join('')}</div></div></section>`;
       if(personal)parts.features=parts.features.replace('Selected work','Portfolio').replace('Projects with purpose.',quiet?'Projects and skills':'Experience and projects');
       if(studio)parts.features=parts.features.replace('How we can help.','Services at a glance.');
       if(portfolioMode==='gallery'||portfolioMode==='showcase'){
@@ -418,12 +507,29 @@ ${b2b||b2c?'':`<section><div class="wrap"><div class="eyebrow">Team</div><h2>The
         ['hero', 'products', 'about', 'logos', 'features', 'pricing', 'quotes', 'faq', 'cta'],
       ];
       const bias={ 'offer-first':['products','features','about','faq'], 'story-first':['about','features','products','faq'], 'faq-first':['features','faq','products','about'],'portfolio-first':['features','about','products','faq'] };
-      const order=portfolioLook?(portfolioLook==='gallery'?['hero','about','features']:['hero','features','about']):role?(v===1?['hero','about','features']:['hero','features','about']):personal?['hero','features','about']:(orderStyle?['hero',...bias[orderStyle],'quotes','cta']:orders[v % 3]).filter(k=>(!portfolio||!['logos','pricing','products'].includes(k))&&(!(b2b||b2c)||!['logos','pricing'].includes(k))&&(!(b2b||lead)||k!=='products')&&(!lead||!['logos','pricing','quotes'].includes(k))&&(!(studio||showcase)||k!=='cta'));
+      if(b2bPlan){
+        parts['b2b-links']=customPages.length?`<section class="b2b-links" id="pathways"><div class="wrap"><div><h2>${esc(b2bPlan.linkTitle)}</h2><p>${esc(b2bPlan.linkNote)}</p></div><ul class="b2b-path-list">${customPages.slice(0,4).map(p=>`<li><a href="${p.file}">${esc(p.title)} <span aria-hidden="true">→</span></a></li>`).join('')}</ul></div></section>`:'';
+      }
+      const order=shop&&(!c.siteOrderStyle||c.siteOrderStyle===(shop.key==='skincare'?'story-first':'offer-first'))?shop.order:b2bPlan&&!c.siteOrderStyle?b2bPlan.order:portfolioLook?(portfolioLook==='gallery'?['hero','about','features']:['hero','features','about']):role?(v===1?['hero','about','features']:['hero','features','about']):personal?['hero','features','about']:(orderStyle?['hero',...bias[orderStyle],'quotes','cta']:orders[v % 3]).filter(k=>(!portfolio||!['logos','pricing','products'].includes(k))&&(!(b2b||b2c)||!['logos','pricing'].includes(k))&&(!(b2b||lead)||k!=='products')&&(!lead||!['logos','pricing','quotes'].includes(k))&&(!(studio||showcase)||k!=='cta'));
       return order.map((k) => parts[k]).join('\n');
     })() + footer;
   }
   const PAGES = [['index.html', 'Home page', 'index'], ['about.html', 'About us page', 'about'], ['contact.html', 'Contact us page', 'contact']];
-  function sitePages(c) { return [...(commerceOn(c)?[...PAGES,['cart.html','Cart','cart'],['checkout.html','Checkout','checkout']]:PAGES),...(S.portfolioRole?.(c)?[['work.html',S.portfolioRole(c).page,'work']]:[]),...legalTargets(c).filter(v=>!v.url).map(v=>[v.file,v.title,v.page]),...customSitePages(c).map(p=>[p.file,p.title,'custom:'+p.slug])].map(([file,label,page])=>({file,label,html:landingHtml(c,page)})); }
+  function singleLanding(c){
+    const home=landingHtml(c,'index'), custom=customSitePages(c), locals=legalTargets(c).filter(p=>!p.url);
+    const email=typeof c.email==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)&&c.email!=='hello@example.com'?c.email:'';
+    const contact=`<section class="wrap" id="contact"><h2>Contact</h2>${email?`<a class="btn" href="mailto:${esc(email)}">Send an email</a>`:'<p>Add your actual contact email in the website editor.</p>'}</section>`;
+    const extra=custom.map(p=>`<section class="wrap site-custom-page" id="single-${p.slug}"><h2>${esc(p.title)}</h2>${p.content.split(/\n\s*\n/).map(v=>`<p>${esc(v)}</p>`).join('')}</section>`).join('');
+    const policies=locals.map(({page})=>{
+      const inner=landingHtml(c,page).match(/<main class="wrap">([\s\S]*?)<\/main>/)?.[1]||'';
+      return `<section class="wrap" id="single-${page}">${inner}</section>`;
+    }).join('');
+    const links={'index.html':'#top','about.html':home.includes('id="about"')?'#about':'#top','contact.html':'#contact'};
+    for(const p of custom)links[p.file]='#single-'+p.slug;
+    for(const p of locals)links[p.file]='#single-'+p.page;
+    return home.replace('<footer class="site-footer">',contact+extra+policies+'<footer class="site-footer">').replace(/href="(index\.html#[a-z0-9-]+|[a-z0-9-]+\.html)"/gi,(m,f)=>f.startsWith('index.html#')?'href="'+f.slice(10)+'"':Object.hasOwn(links,f)?'href="'+links[f]+'"':m);
+  }
+  function sitePages(c) { if(c.category==='landing'&&c.sitePageScope==='single')return [{file:'index.html',label:'Landing page',html:singleLanding(c)}];return [...(commerceOn(c)?[...PAGES,['cart.html','Cart','cart'],['checkout.html','Checkout','checkout']]:PAGES),...(S.portfolioRole?.(c)?[['work.html',S.portfolioRole(c).page,'work']]:[]),...legalTargets(c).filter(v=>!v.url).map(v=>[v.file,v.title,v.page]),...(S.siteShopProducts?.(c)||[]).map(v=>[v.file,v.title,v.page]),...(S.siteShopPolicies?.(c)||[]).map(v=>[v.file,v.title,v.page]),...customSitePages(c).map(p=>[p.file,p.title,'custom:'+p.slug])].map(([file,label,page])=>({file,label,html:landingHtml(c,page)})); }
   // Script injected into the in-app preview only (never into downloaded files):
   // page links switch preview tabs; in edit mode text becomes editable and photos replaceable.
   function previewScript(edit, ownCover=false) {

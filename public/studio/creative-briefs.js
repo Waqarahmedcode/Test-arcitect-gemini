@@ -23,6 +23,7 @@
   solid:{label:'Solid editorial',brief:'Finish: flat editorial paper and crisp edges, with no gloss.'},
   clay:{label:'Soft clay',brief:'Finish: tactile matte clay, gently rounded surfaces and soft contact shadows.'},
   gloss:{label:'Glossy gradient',brief:'Finish: controlled glossy highlights and a gentle gradient using the stated palette; keep legibility and avoid visual clutter.'},
+  'liquid-glass':{label:'Liquid Glass',brief:'Use translucent luminous materials, subtle reflected highlights and clear contrast. Keep body text on a calm pale or dark-enough surface, away from the brightest highlights.'},
   glass:{label:'Pastel glass',brief:'Use softly frosted layers, distinct pastel tiles and controlled sheen. Keep labels on an opaque readable layer.'},
   'soft-depth':{label:'Soft depth · neumorphic',brief:'Use tonal depth and soft light, with real contrast for controls.'},
   sculpted:{label:'Sculpted 3D',brief:'Use a softly sculpted surface and a controlled highlight; avoid noisy decoration.'},
@@ -30,7 +31,7 @@
  };
  function siteCardFinish(c={}){return Object.hasOwn(CARD_FINISHES,c.siteCardFinish)?c.siteCardFinish:'';}
  const palette=c=>{
-  const themes={'amber-emerald':['#14564a','#d49750','#232a24'],'acid-block':['#d8ed4b','#2a50ae','#18201f'],'night-violet':['#c9b0fb','#e6a977','#111119'],'lavender-mist':['#4d4073','#6b5991','#35294c'],'warm-peach':['#663c35','#9c503d','#432824'],'sea-sun':['#0e6457','#e8bd46','#143b36'],'ink-cream':['#4b3228','#9b4f36','#352822'],'cool-slate':['#214667','#42718b','#192f48']};
+  const themes={'pearl-prism':['#3a4f94','#9275c0','#fbf8f4'],'glacier-lilac':['#2c5887','#8055a9','#f5f8ff'],'citrus-paper':['#df701e','#a65b29','#fbf7ef'],'colour-cut':['#b72720','#ffb92b','#211818'],'amber-emerald':['#14564a','#d49750','#232a24'],'acid-block':['#d8ed4b','#2a50ae','#18201f'],'night-violet':['#c9b0fb','#e6a977','#111119'],'lavender-mist':['#4d4073','#6b5991','#35294c'],'warm-peach':['#663c35','#9c503d','#432824'],'sea-sun':['#0e6457','#e8bd46','#143b36'],'ink-cream':['#4b3228','#9b4f36','#352822'],'cool-slate':['#214667','#42718b','#192f48']};
   const effective=Object.hasOwn(themes,c.siteTheme)?themes[c.siteTheme]:null,p=S.palette(c);
   return (effective||[p.p,p.a,p.d]).join(', ');
  };
@@ -41,6 +42,11 @@
   creative:'Creative portfolio concept: use a simple, original arrangement of materials and let the supplied work remain the focus. Never imitate unprovided artwork or add signatures.'
  };
  const STARTER_BRIEFS={
+  'pearl-glass-studio':'Pearl-light studio: compose original sculptural glass forms with one blue-to-lilac reflection and plenty of clear room for separate text. No device or app branding, interface text, or brand imitation.',
+  'citrus-editorial-collection':'Citrus editorial collection: use warm paper, a single naturally lit citrus-colored accent and a calm cream sweep. If the actual product is absent use an original unbranded conceptual still life, not an invented product listing.',
+  'harbour-model':'Subject-to-3D direction: use the supplied subject or reference photo to create a photoreal miniature. Preserve its silhouette, proportions, colours and real materials. Choose a three-quarter view, realistic contact shadows and a clean crop-safe background. For a building or city, show only verified features as factual and present unseen details as artistic interpretation. Do not reuse any reference location as the default, or render labels or buttons into the artwork.',
+  'colour-cut':'Original poster-collage art: vermilion, marigold and cream, cropped photo windows, overlapping figure and paper texture. Keep headline, navigation and controls separate and avoid hiding or substituting the supplied portrait.',
+
   'courtyard-bento':'Real estate advisory direction: warm courtyard architecture or an original physical massing model, not evidence of an actual listing.',
   'amber-bento-studio':'Material-led studio visual: amber and emerald glass forms over a neutral surface, with room left for editable layout and labels.',
   'ink-block-portfolio':'Graphic editorial direction: bold ink blocks, open area for live type, clear borders and a single punchy accent. Do not render words or interface screenshots.',
