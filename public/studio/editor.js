@@ -10,20 +10,24 @@
   const solid = (f, fallback = '#888888') => (typeof f === 'string' && S.isHex(f) ? f : f && f.stops ? f.stops[0][1] : fallback);
 
   function mount(host, initial, opts = {}) {
-    let doc = clone(initial), sel = null, history = [], dragging = null;
+    let doc = clone(initial), sel = null, history = [], future = [], dragging = null, activeInput=null, bgCapture=false;
+    let currentPal=opts.palette||S.PALETTES[0];
     host.innerHTML = `<div class="sd-editor">
       <div class="sd-toolbar" role="toolbar" aria-label="Design tools">
         <button type="button" data-ed="text">＋ Text</button><button type="button" data-ed="rect">▭ Shape</button><button type="button" data-ed="circle">◯ Circle</button>
         <button type="button" data-ed="icon">✦ Icon</button>${S.localAssetKit?'<button type="button" data-ed="local-assets">Free vectors</button>':''}<button type="button" data-ed="photo">🖼 Photo</button>
         <label class="sd-bg">Background <input type="color" data-ed="bg"></label>
         <label class="sd-bg">Palette <select data-ed="palette"><option value="">Change all colours…</option>${S.PALETTES.map((p, i) => `<option value="${i}">${p.name}</option>`).join('')}</select></label>
-        <button type="button" data-ed="undo" title="Undo (Ctrl+Z)">↶ Undo</button><button type="button" data-ed="reset">Reset</button><button type="button" class="primary" data-ed="done">✓ Done</button>
+        <button type="button" data-ed="undo" title="Undo (Ctrl/Cmd+Z)" disabled>↶ Undo</button><button type="button" data-ed="redo" title="Redo (Ctrl/Cmd+Shift+Z)" disabled>↷ Redo</button><button type="button" data-ed="reset">Reset</button><button type="button" class="primary" data-ed="done">✓ Done</button>
       </div>
       <div class="sd-body"><div class="sd-canvas" tabindex="0" aria-label="Design canvas. Click a layer to select it; arrow keys move it."></div><aside class="sd-panel"></aside></div>
     </div>`;
     const canvas = host.querySelector('.sd-canvas'), panel = host.querySelector('.sd-panel');
-    const commit = (keepHistory = true) => { if (keepHistory) { history.push(JSON.stringify(doc)); if (history.length > 40) history.shift(); } opts.onChange && opts.onChange(clone(doc)); };
-    const snapshot = () => { history.push(JSON.stringify(doc)); if (history.length > 40) history.shift(); };
+    const undoBtn=host.querySelector('[data-ed="undo"]'),redoBtn=host.querySelector('[data-ed="redo"]');
+    const updateHistory=()=>{undoBtn.disabled=!history.length;redoBtn.disabled=!future.length;};
+    const frame=()=>({doc:clone(doc),selection:sel,palette:currentPal,context:opts.historyContext?.()});
+    const commit=()=>{updateHistory();opts.onChange?.(clone(doc));};
+    const snapshot=()=>{history.push(frame());if(history.length>40)history.shift();future=[];updateHistory();};
     const layer = () => doc.layers.find((l) => l.id === sel);
 
     function draw() { drawCanvas(); drawPanel(); }
@@ -51,11 +55,11 @@
       const target = ev.target.closest('[data-id], .sd-handle');
       const p = point(ev);
       if (target && target.classList.contains('sd-handle') && layer()) {
-        snapshot(); dragging = { mode: 'resize', start: p, orig: clone(layer()) };
+        dragging = { mode: 'resize', start: p, orig: clone(layer()), captured:false };
       } else if (target && target.dataset.id) {
         sel = target.dataset.id;
         const l = layer();
-        if (l && !l.locked) { snapshot(); dragging = { mode: 'move', start: p, orig: clone(l) }; }
+        if (l && !l.locked) { dragging = { mode: 'move', start: p, orig: clone(l), captured:false }; }
       } else { sel = null; }
       canvas.setPointerCapture(ev.pointerId);
       canvas.focus({ preventScroll: true });
@@ -64,7 +68,8 @@
     canvas.addEventListener('pointermove', (ev) => {
       if (!dragging) return;
       const p = point(ev), l = layer(), o = dragging.orig, dx = p.x - dragging.start.x, dy = p.y - dragging.start.y;
-      if (!l) return;
+      if (!l || (!dragging.captured&&Math.abs(dx)+Math.abs(dy)<1)) return;
+      if(!dragging.captured){snapshot();dragging.captured=true;}
       if (dragging.mode === 'move') { l.x = Math.round(o.x + dx); l.y = Math.round(o.y + dy); }
       else {
         const nw = Math.max(8, o.w + dx), nh = Math.max(8, o.h + dy);
@@ -74,15 +79,15 @@
       }
       drawCanvas();
     });
-    const endDrag = () => { if (dragging) { dragging = null; drawPanel(); commit(false); } };
+    const endDrag=()=>{if(dragging){const changed=dragging.captured;dragging=null;drawPanel();if(changed)commit();}};
     canvas.addEventListener('pointerup', endDrag);
     canvas.addEventListener('pointercancel', endDrag);
     canvas.addEventListener('keydown', (ev) => {
       const l = layer();
-      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); undo(); return; }
+      if ((ev.ctrlKey||ev.metaKey)&&['z','y'].includes(ev.key.toLowerCase())){ev.preventDefault();if(ev.key.toLowerCase()==='y'||ev.shiftKey)redo();else undo();return;}
       if (!l) return;
       const step = ev.shiftKey ? 10 : 1, moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-      if (moves[ev.key]) { ev.preventDefault(); snapshot(); l.x += moves[ev.key][0]; l.y += moves[ev.key][1]; draw(); commit(false); }
+      if (moves[ev.key]) { ev.preventDefault(); snapshot(); l.x += moves[ev.key][0]; l.y += moves[ev.key][1]; draw(); commit(); }
       if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); remove(); }
     });
 
@@ -110,12 +115,13 @@
         <div class="sd-row">${field('Rotate °', `<input type="number" data-p="rot" value="${Math.round(l.rot || 0)}">`)}${field('Opacity %', `<input type="number" min="0" max="100" data-p="opacity" value="${Math.round((l.opacity ?? 1) * 100)}">`)}</div>
         <div class="sd-actions"><button type="button" data-ed="front" title="Bring forward">⬆ Forward</button><button type="button" data-ed="back" title="Send backward">⬇ Back</button><button type="button" data-ed="dup">⧉ Duplicate</button><button type="button" class="danger" data-ed="delete">✕ Delete</button></div></div>${list}`;
     }
-    panel.addEventListener('focusin', (ev) => { if (ev.target.dataset.p) snapshot(); });
+    panel.addEventListener('focusout',ev=>{if(activeInput===ev.target)activeInput=null;});
     panel.addEventListener('input', (ev) => {
       const k = ev.target.dataset.p, l = layer();
       if (!k || !l) return;
       let v = ev.target.type === 'number' ? parseFloat(ev.target.value) : ev.target.value;
       if (ev.target.type === 'number' && !Number.isFinite(v)) return;
+      if(activeInput!==ev.target){snapshot();activeInput=ev.target;}
       if (k === 'opacity') l.opacity = Math.max(0, Math.min(1, v / 100));
       else if (k === 'fill') l.fill = l.fill && l.fill.stops ? { ...l.fill, stops: [[0, v], ...l.fill.stops.slice(1)] } : v;
       else if (k === 'fill2') l.fill = { ...l.fill, stops: [...l.fill.stops.slice(0, -1), [1, v]] };
@@ -124,7 +130,7 @@
       else if (k === 'shape') l.shape = v || undefined;
       else l[k] = v;
       if (k === 'text') l.name = String(v).slice(0, 24) || 'Text';
-      drawCanvas(); commit(false);
+      drawCanvas(); commit();
       if (k === 'nofill' || k === 'shape') drawPanel();
     });
     panel.addEventListener('click', (ev) => { const b = ev.target.closest('[data-pick]'); if (b) { sel = b.dataset.pick; draw(); } });
@@ -132,44 +138,53 @@
       const b = ev.target.closest('button[data-ed]');
       if (!b) return;
       const a = b.dataset.ed, m = Math.min(doc.w, doc.h);
-      const add = (l) => { snapshot(); doc.layers.push(l); sel = l.id; draw(); commit(false); };
+      const add = (l) => { snapshot(); doc.layers.push(l); sel = l.id; draw(); commit(); };
       if (a === 'text') add(S.L.text('Your text here', doc.w * 0.1, doc.h * 0.4, doc.w * 0.8, m * 0.12, { size: Math.round(m * 0.07), font: S.FONT_PAIRS[0].h, weight: 700, color: '#111111', name: 'Text' }));
       else if (a === 'rect') add(S.L.rect(doc.w * 0.35, doc.h * 0.35, m * 0.3, m * 0.3, '#2563eb', { radius: m * 0.03, name: 'Rectangle' }));
       else if (a === 'circle') add(S.L.circle(doc.w / 2, doc.h / 2, m * 0.15, '#f59e0b', { name: 'Circle' }));
-      else if (a === 'icon') pickIcon((name) => { snapshot(); const layers = S.iconLayers(name, doc.w / 2 - m * 0.1, doc.h / 2 - m * 0.1, m * 0.2, { main: '#111111', accent: '#f59e0b', cut: typeof doc.bg === 'string' ? doc.bg : '#ffffff' }, name); doc.layers.push(...layers); sel = layers[0].id; draw(); commit(false); });
+      else if (a === 'icon') pickIcon((name) => { snapshot(); const layers = S.iconLayers(name, doc.w / 2 - m * 0.1, doc.h / 2 - m * 0.1, m * 0.2, { main: '#111111', accent: '#f59e0b', cut: typeof doc.bg === 'string' ? doc.bg : '#ffffff' }, name); doc.layers.push(...layers); sel = layers[0].id; draw(); commit(); });
       else if (a === 'local-assets') pickLocalAssets((id)=>{
         const side=m*.28,parts=S.localAssetKit.layers(id,(doc.w-side)/2,(doc.h-side)/2,side,'#263d42');
-        if(!parts.length)return;snapshot();doc.layers.push(...parts);sel=parts[parts.length-1].id;draw();commit(false);
+        if(!parts.length)return;snapshot();doc.layers.push(...parts);sel=parts[parts.length-1].id;draw();commit();
       });
       else if (a === 'photo' || a === 'replace') opts.onPhotoRequest && opts.onPhotoRequest((p) => {
         snapshot();
         const l = layer();
         if (a === 'replace' && l && l.type === 'image') Object.assign(l, { src: p.src, iw: p.iw, ih: p.ih, credit: p.credit });
         else { const w = m * 0.5, h = (w * p.ih) / p.iw; const n = S.L.image(p.src, doc.w / 2 - w / 2, doc.h / 2 - h / 2, w, h, { iw: p.iw, ih: p.ih, radius: m * 0.02, credit: p.credit }); doc.layers.push(n); sel = n.id; }
-        draw(); commit(false);
+        draw(); commit();
       });
       else if (a === 'cutout') { const l = layer(); if (l && l.type === 'image') cutout(l); }
-      else if (a === 'undo') undo();
+      else if(a==='undo')undo();
+      else if(a==='redo')redo();
       else if (a === 'reset') { if (confirm('Reset this design to the generated template? Your edits to it will be lost.')) { opts.onReset && opts.onReset(); } }
       else if (a === 'done') opts.onDone && opts.onDone();
       else if (a === 'delete') remove();
       else if (a === 'dup') { const l = layer(); if (l) add({ ...clone(l), id: S.lid(), x: l.x + m * 0.03, y: l.y + m * 0.03, name: (l.name || l.type) + ' copy' }); }
-      else if (a === 'front' || a === 'back') { const i = doc.layers.findIndex((l) => l.id === sel), j = a === 'front' ? i + 1 : i - 1; if (i >= 0 && j >= 0 && j < doc.layers.length) { snapshot(); [doc.layers[i], doc.layers[j]] = [doc.layers[j], doc.layers[i]]; draw(); commit(false); } }
+      else if (a === 'front' || a === 'back') { const i = doc.layers.findIndex((l) => l.id === sel), j = a === 'front' ? i + 1 : i - 1; if (i >= 0 && j >= 0 && j < doc.layers.length) { snapshot(); [doc.layers[i], doc.layers[j]] = [doc.layers[j], doc.layers[i]]; draw(); commit(); } }
     });
     const palSel = host.querySelector('[data-ed="palette"]');
-    let currentPal = opts.palette || S.PALETTES[0];
+    
     palSel.addEventListener('change', () => {
       if (palSel.value === '') return;
       const next = S.PALETTES[+palSel.value];
       snapshot(); doc = S.recolor(doc, currentPal, next); currentPal = next; palSel.value = '';
-      draw(); commit(false); opts.onPalette && opts.onPalette(+S.PALETTES.indexOf(next));
+      opts.onPalette?.(S.PALETTES.indexOf(next));draw();commit();
     });
     const bgInput = host.querySelector('[data-ed="bg"]');
     bgInput.value = solid(doc.bg, '#ffffff');
-    bgInput.addEventListener('focus', snapshot);
-    bgInput.addEventListener('input', () => { doc.bg = bgInput.value; draw(); commit(false); });
-    function remove() { const i = doc.layers.findIndex((l) => l.id === sel); if (i >= 0) { snapshot(); doc.layers.splice(i, 1); sel = null; draw(); commit(false); } }
-    function undo() { const prev = history.pop(); if (prev) { doc = JSON.parse(prev); if (!layer()) sel = null; draw(); commit(false); } }
+    bgInput.addEventListener('blur',()=>{bgCapture=false;});
+    bgInput.addEventListener('input',()=>{if(!bgCapture){snapshot();bgCapture=true;}doc.bg=bgInput.value;draw();commit();});
+    function remove() { const i = doc.layers.findIndex((l) => l.id === sel); if (i >= 0) { snapshot(); doc.layers.splice(i, 1); sel = null; draw(); commit(); } }
+    function restore(next){
+      doc=next.doc;sel=next.selection;currentPal=next.palette;
+      if(!layer())sel=null;
+      opts.onRestoreContext?.(next.context);
+      bgInput.value=solid(doc.bg,'#ffffff');
+      activeInput=null;bgCapture=false;draw();commit();
+    }
+    function undo(){const prev=history.pop();if(prev){future.push(frame());restore(prev);}}
+    function redo(){const next=future.pop();if(next){history.push(frame());restore(next);}}
     // Optional background removal with a before/after preview before applying
     function cutout(l) {
       if (!S.removeBackground) return;
@@ -191,7 +206,7 @@
       };
       d.querySelector('[data-tol]').addEventListener('change', update);
       d.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', () => d.close()));
-      d.querySelector('[data-apply]').addEventListener('click', () => { if (!result) return; snapshot(); Object.assign(l, { src: result.src, iw: result.iw, ih: result.ih, name: (l.name || 'Photo').replace(/ \(cut out\)$/, '') + ' (cut out)' }); draw(); commit(false); d.close(); });
+      d.querySelector('[data-apply]').addEventListener('click', () => { if (!result) return; snapshot(); Object.assign(l, { src: result.src, iw: result.iw, ih: result.ih, name: (l.name || 'Photo').replace(/ \(cut out\)$/, '') + ' (cut out)' }); draw(); commit(); d.close(); });
       d.addEventListener('close', () => d.remove());
       d.showModal(); update();
     }

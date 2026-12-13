@@ -4,7 +4,7 @@
  const themes={
   'editorial':'Premium editorial art direction: a single clear focal point, directional natural light and precise composition.',
   'cinematic':'Cinematic editorial photography: layered lighting, natural depth, intentional contrast and a credible, uncluttered set.',
-  'sculptural':'Premium 3D editorial render of tactile, softly rounded sculptural materials, physically plausible lighting and restrained reflections.',
+  'sculptural':'Structured 3D composition: use purposeful geometric forms, tactile matte materials, physically plausible lighting and carefully restrained reflections. Keep the scene architectural, not a floating stock collage.',
   'minimal':'Minimal graphic composition: understated form, a quiet surface, warm neutral light and generous negative space.'
  };
  const palette=c=>{const p=S.palette(c);return [p.p,p.a,p.d].join(', ');};
@@ -20,7 +20,7 @@
    logo:'Optional raster artwork layer beside a vector logo, not the vector mark. Create one original simple accent or symbol. Do not include text or recreate a trademark. Keep the native lettering and shape layers separate.',
    creative:'Artwork for a digital product. Make one commercially presentable visual with a distinctive subject, tidy negative space and no invented claims.'
   };
-  return [byPurpose[purpose]||byPurpose.creative,'Brand or owner: '+brand+'. Subject: '+name+'.',line,'Use these brand colours as accents: '+palette(c)+'.',purpose==='hero'?'Create a landscape image with a crop-safe focal point. Reserve a quiet left or lower area for editable headings and buttons.':'Keep the subject away from the outer 10% so it can be cropped and adapted.', 'No watermarks, native type, invented endorsements or logos. Keep all UI text and vector elements separate.',content(slot.description||c.customVisualInstruction)].filter(Boolean).join(' ');
+  return [byPurpose[purpose]||byPurpose.creative,'Brand or owner: '+brand+'. Subject: '+name+'.',line,'Use these brand colours as accents: '+palette(c)+'.',purpose==='hero'?'Create one wide landscape image, preferably 16:9, with a crop-safe focal point. Reserve a quiet left or lower area for separate editable headlines and buttons. Do not render any text.':'Keep the subject away from the outer 10% so it can be cropped and adapted.', 'No watermarks, native type, invented endorsements or logos. Keep all UI text and vector elements separate.',content(slot.description||c.customVisualInstruction)].filter(Boolean).join(' ');
  }
  S.EDITORIAL_IMAGE_TREATMENTS=themes;
  S.editorialImageBrief=brief;
