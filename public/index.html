@@ -220,10 +220,13 @@ function websiteDirectionControl(c){
  return `<div class="site-direction-control stack"><label class="field"><span>Design direction</span><select id="siteDesignDirection"><option value="">Current layout</option>${choices.map(d=>`<option value="${d.id}" ${d.id===current?.id?'selected':''}>${esc(d.label)}</option>`).join('')}</select></label>
  <p class="small">${esc(current?.detail||'Choose a composition for this website type. Your palette, text and photos stay as they are.')}</p></div>`;
 }
+function cardSurfacePicker(c){
+ const finishes=Studio.SITE_CARD_FINISHES||{},current=Studio.siteCardFinish(c);
+ return `<label class="field"><span>Card surface</span><select id="siteCardFinish" aria-label="Card surface"><option value="">Template default</option>${Object.entries(finishes).map(([v,f])=>`<option value="${v}" ${v===current?'selected':''}>${esc(f.label)}</option>`).join('')}</select></label>`;
+}
 function siteCardFinishControls(c){
  const finishes=Studio.SITE_CARD_FINISHES||{},current=Studio.siteCardFinish(c);
  return `<details class="site-design-details"><summary>Card finish <span id="cardFinishLabel">${esc(finishes[current]?.label||'Use design default')}</span></summary><div class="stack">
- <label class="field"><span>Surface style</span><select id="siteCardFinish"><option value="">Use design default</option>${Object.entries(finishes).map(([v,f])=>`<option value="${v}" ${v===current?'selected':''}>${esc(f.label)}</option>`).join('')}</select></label>
  ${siteChoice(c,'siteCardSize','Card density',[['','Standard'],['compact','Compact']])}
  ${siteChoice(c,'siteMotif','Card shape',[['','Use layout default'],['square','Sharp corners'],['soft','Rounded cards'],['cut','Cut corners']])}
  ${siteChoice(c,'siteCardDepth','Depth (design default)',[['','Soft shadow'],['raised','Raised cards'],['flat','No shadow']])}
@@ -233,7 +236,7 @@ function applySiteCardFinish(value){
  const c=cfg(),finishes=Studio.SITE_CARD_FINISHES,isSafe=!value||Object.hasOwn(finishes,value);
  if(!isSafe||Studio.siteCardFinish(c)===value)return;
  if(value)c.siteCardFinish=value;else delete c.siteCardFinish;
- $('#cardFinishLabel').textContent=finishes[value]?.label||'Use design default';
+ const finishLabel=$('#cardFinishLabel');if(finishLabel)finishLabel.textContent=finishes[value]?.label||'Use design default';
  const input=$('#heroArtworkPrompt');
  if(input)input.value=heroArtworkPrompt(c);
  saveWebsiteAppearance();preview();
@@ -353,8 +356,9 @@ function saveWebsiteAppearance(){
 }
 function websiteQuickAppearance(c,active){
  return `<details class="preview-appearance stack" aria-labelledby="appearanceTitle" ${!active||innerWidth>640?'open':''}><summary id="appearanceTitle">Layout &amp; visuals</summary>
- <div class="row site-layout-actions" aria-label="Display appearance">${siteChoice(c,'siteTheme','Display palette',[['','Current / custom'],['ink-cream','Ink &amp; cream'],['cool-slate','Cool slate'],['sea-sun','Sea-glass &amp; sun'],['lavender-mist','Lavender mist · gradient'],['warm-peach','Warm peach · gradient']])}<label class="field"><span>Display fonts</span><select data-config="fontPair"><option value="-1">Automatic</option>${Studio.FONT_PAIRS.map((f,i)=>`<option value="${i}" ${+c.fontPair===i?'selected':''}>${esc(f.h)} / ${esc(f.b)}</option>`).join('')}</select></label></div>
+ <div class="row site-layout-actions" aria-label="Display appearance">${siteChoice(c,'siteTheme','Display palette',[['','Current / custom'],['ink-cream','Ink &amp; cream'],['cool-slate','Cool slate'],['sea-sun','Sea-glass &amp; sun'],['lavender-mist','Lavender mist · gradient'],['warm-peach','Warm peach · gradient'],['night-violet','Night violet · dark editorial']])}<label class="field"><span>Display fonts</span><select data-config="fontPair"><option value="-1">Automatic</option>${Studio.FONT_PAIRS.map((f,i)=>`<option value="${i}" ${+c.fontPair===i?'selected':''}>${esc(f.h)} / ${esc(f.b)}</option>`).join('')}</select></label></div>
  <div class="row site-layout-actions"><label class="field"><span>Design style</span><select data-config="style">${opt(['Editorial','Minimal','Bold','Soft studio'],c.style)}</select></label>${siteChoice(c,'siteButtonLook','Button look',[['','Template default'],['gloss','Subtle gloss'],['clay','Soft clay'],['quiet','Editorial']])}<label class="field"><span>Custom accent</span><input type="color" data-config="accent" value="${palettes(c)[0]}" aria-label="Custom accent"></label></div>
+ <div class="row site-layout-actions">${cardSurfacePicker(c)}</div>
  ${active?websiteBriefFields(c):''}</details>`;
 }
 function websiteBriefFields(c){

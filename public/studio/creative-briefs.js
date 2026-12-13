@@ -30,7 +30,7 @@
  };
  function siteCardFinish(c={}){return Object.hasOwn(CARD_FINISHES,c.siteCardFinish)?c.siteCardFinish:'';}
  const palette=c=>{
-  const themes={'lavender-mist':['#4d4073','#6b5991','#35294c'],'warm-peach':['#663c35','#9c503d','#432824'],'sea-sun':['#0e6457','#e8bd46','#143b36'],'ink-cream':['#4b3228','#9b4f36','#352822'],'cool-slate':['#214667','#42718b','#192f48']};
+  const themes={'night-violet':['#c9b0fb','#e6a977','#111119'],'lavender-mist':['#4d4073','#6b5991','#35294c'],'warm-peach':['#663c35','#9c503d','#432824'],'sea-sun':['#0e6457','#e8bd46','#143b36'],'ink-cream':['#4b3228','#9b4f36','#352822'],'cool-slate':['#214667','#42718b','#192f48']};
   const effective=Object.hasOwn(themes,c.siteTheme)?themes[c.siteTheme]:null,p=S.palette(c);
   return (effective||[p.p,p.a,p.d]).join(', ');
  };
@@ -41,6 +41,8 @@
   creative:'Creative portfolio concept: use a simple, original arrangement of materials and let the supplied work remain the focus. Never imitate unprovided artwork or add signatures.'
  };
  const STARTER_BRIEFS={
+  'night-creative':'Charcoal editorial portfolio, violet and copper rim light, replaceable portrait, and a dark open area for live text.',
+  'textile-studio':'Linen and indigo woven textures, soft daylight and believable fiber detail. Do not imply that a fictional swatch is actual inventory.',
   'amber-freelancer':'Warm portrait editorial: cream paper, restrained amber accent and crop-safe portrait framing. Do not depict a real person without their supplied photo.',
   'pastel-glass-shop':'Tactile pastel product visual: pearl backdrop, softly sculpted forms, separate aqua-lilac glass highlights and one clear focal point.',
   freelancer:'Editorial freelancer cover: use a warm, restrained surface beside an uploaded portrait or representative work. Keep calm crop space and avoid inventing a person or client.',
