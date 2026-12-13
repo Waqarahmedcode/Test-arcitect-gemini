@@ -21,6 +21,24 @@
       sample:[['Sample lounge chair','Add actual dimensions, finishes and care.'],['Sample side table','Replace with your own product and details.'],['Sample bench','Describe the real materials and lead time.']],
       copy:[['Materials','List your available materials and finishes.'],['Size guide','Add actual dimensions and clearances.'],['Delivery','Explain only the delivery options you provide.']]}
   ];
+  const roles={
+    student:{title:'Student portfolio',page:'Projects',lead:'Selected coursework and independent projects.',detail:'Lead with projects, then education and skills. No services, prices or store.',mode:'personal',theme:'cool-slate',variant:0,features:['Academic projects','Education','Skills'],brief:'Use a simple portrait on plain paper, project evidence and restrained type. Do not assume a job title.'},
+    professional:{title:'Professional profile',page:'Experience',lead:'Experience and selected work.',detail:'Lead with experience, accomplishments and qualifications in any field.',mode:'personal',theme:'ink-cream',variant:2,features:['Relevant experience','Selected accomplishments','Qualifications'],brief:'Use a compact portrait, a typographic experience rail and an evidence-led hierarchy. Do not invent credentials.'},
+    photographer:{title:'Photography portfolio',page:'Galleries',lead:'Selected photographs and series.',detail:'Open with an image-first cover and group photos by series.',mode:'gallery',theme:'cool-slate',variant:1,features:['Selected series','Personal work','Prints or commissions'],brief:'Use an uncropped key photograph and varied gallery aspect ratios; preserve the photograph without styling it into a trade mockup.'},
+    artist:{title:'Artist portfolio',page:'Works',lead:'Selected works and ongoing practice.',detail:'Give work generous margins and space for its materials, statement or exhibition notes.',mode:'gallery',theme:'ink-cream',variant:2,features:['Selected work','Artist statement','Exhibitions or practice'],brief:'Use whitespace like a gallery wall; include work title and materials in live type. Do not invent an exhibition.'},
+    designer:{title:'Design portfolio',page:'Case studies',lead:'Selected design projects and process.',detail:'Pair a design visual with a project brief, process and what you delivered.',mode:'gallery',theme:'sea-sun',variant:0,features:['Project and context','Process and decisions','Outcome and role'],brief:'Use a bold visual paired with the problem and design process; preserve artwork proportions.'},
+    model:{title:'Model portfolio',page:'Book',lead:'Portraits and selected work.',detail:'Start with one full portrait, then an image-led book. Add real agency details only if applicable.',mode:'gallery',theme:'ink-cream',variant:1,features:['Portraits','Editorial work','Booking information'],brief:'Use the supplied photos only for likeness; provide neutral styling, portrait-safe crop and a quiet gallery.'},
+    showcase:{title:'Showcase portfolio',page:'Showcase',lead:'A selection of objects, experiments or other work.',detail:'Explain and display your work as a collection, without turning it into a shop.',mode:'showcase',theme:'sea-sun',variant:1,features:['Selected pieces','Materials or process','About the collection'],brief:'Use a single work on a neutral plinth, image-first. No pricing or sales assumptions.'}
+  };
+  function portfolioRole(c){return c?.category==='portfolio'&&Object.hasOwn(roles,c.sitePortfolioRole)?roles[c.sitePortfolioRole]:null;}
+  const rolePresets=Object.entries(roles).map(([id,o])=>({id:'portfolio-'+id,title:o.title,label:'Portfolio · '+o.page,type:'portfolio',art:'folio',description:o.detail,brand:'Your name',headline:'Your name',intro:o.lead,audience:o.title,variant:o.variant,theme:o.theme,role:id,copy:o.features.map(title=>[title,''])}));
+  const layouts=[
+    {name:'Framed portrait',sections:'work-first',motif:'soft',nav:'split',finish:'solid',tone:'light',description:'A framed picture beside the introduction and a visual grid.'},
+    {name:'Wide gallery',sections:'story-first',motif:'square',nav:'centered',finish:'solid',tone:'light',description:'One prominent image, centered navigation and a wall of work.'},
+    {name:'Editorial feature',sections:'work-first',motif:'cut',nav:'catalog',finish:'solid',tone:'light',description:'Asymmetric image, divided navigation and a featured first card.'}
+  ];
+  S.portfolioRole=portfolioRole;
+  S.portfolioLayouts=layouts;
   const paths={
     folio:'<rect x="48" y="36" width="94" height="118" rx="15" opacity=".17" fill="currentColor"/><rect x="112" y="51" width="80" height="106" rx="15" fill="none" stroke="currentColor" opacity=".48"/><path d="M65 62h54M65 76h27M65 139h49" stroke="currentColor" fill="none" opacity=".5" stroke-width="5" stroke-linecap="round"/>',
     estate:'<path d="m43 105 53-47 39 31 32-25 31 26v59H43Z" fill="currentColor" opacity=".17"/><path d="m43 105 53-47 39 31 32-25 31 26M52 148h140M86 148v-33h28v33M152 112h24v23h-24z" stroke="currentColor" opacity=".55" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -42,15 +60,15 @@
     const body=(index===2&&Object.hasOwn(third,which)?third[which]:index>0&&Object.hasOwn(alternatives,which)?alternatives[which]:paths[which]);
     return '<svg viewBox="0 0 240 180" aria-hidden="true" focusable="false">'+body+'</svg>';
   }
-  function pick(id){return presets.find(x=>x.id===id)||null}
+  function pick(id){return [...presets,...rolePresets].find(x=>x.id===id)||null}
   function config(id){
     const p=pick(id);if(!p)return null;
     const portfolio=p.type==='portfolio',estate=p.id==='real-estate';
-    const c={category:p.type,siteStarter:p.id,brand:p.brand,headline:p.headline,description:p.intro,audience:p.audience,email:'',cta:portfolio?'Discuss a project':estate?'Send an inquiry':'Browse products',siteTheme:p.theme,variant:p.variant,siteDesignDirection:portfolio?'warm-editorial':estate?'studio-editorial':'product-showcase',siteVisualNiche:portfolio?'creative':estate?'real-estate':'ecommerce',style:'Editorial',siteHeroFrame:portfolio?'soft':'',siteAboutMode:'none',siteLegalDrafts:'hide',siteCommerce:'',siteProductStyle:p.productStyle||'grid',siteOrderStyle:p.order||'',entries:p.copy.map(([title,detail])=>({title,detail})),...(portfolio?{sitePortfolio:'freelance'}:{siteMarket:estate?'b2b':'b2c'})};
+    const c={category:p.type,siteStarter:p.id,brand:p.brand,headline:p.headline,description:p.intro,audience:p.audience,email:'',cta:portfolio?'Discuss a project':estate?'Send an inquiry':'Browse products',siteTheme:p.theme,variant:p.variant,siteDesignDirection:portfolio?'warm-editorial':estate?'studio-editorial':'product-showcase',siteVisualNiche:portfolio?'creative':estate?'real-estate':'ecommerce',style:'Editorial',siteHeroFrame:p.role?(p.role==='photographer'||p.role==='model'?'full':''):(portfolio?'soft':''),siteAboutMode:'none',siteLegalDrafts:'hide',siteCommerce:'',siteProductStyle:p.productStyle||'grid',siteOrderStyle:p.order||'',entries:p.copy.map(([title,detail])=>({title,detail})),...(portfolio?{sitePortfolio:p.role?roles[p.role].mode:'freelance',...(p.role?{sitePortfolioRole:p.role,siteNavMode:'hamburger',siteLayoutTone:'light',siteHeroFocal:p.role==='model'?'upper':'',cta:'Contact'}:{})}:{siteMarket:estate?'b2b':'b2c'})};
     if(p.sample)c.products=p.sample.map(([name,description],i)=>({name,description,price:'',starterArt:p.art,starterArtIndex:i}));
     return c;
   }
-  S.websiteStarters=()=>presets.map(({id,title,label,type,art,description})=>({id,title,label,type,art,description}));
+  S.websiteStarters=()=>[...presets,...rolePresets].map(({id,title,label,type,art,description})=>({id,title,label,type,art,description}));
   S.siteStarter=pick;
   S.websiteStarterConfig=config;
   S.starterIllustration=art;
