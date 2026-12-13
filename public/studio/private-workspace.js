@@ -1,8 +1,8 @@
 (()=>{
 'use strict';
-const endpoint='/api/ai/workspace',mark='signaldesk.cloud-workspace-revision.v1',max=3_300_000;
+const endpoint='/api/ai/image?workspace=1',mark='signaldesk.cloud-workspace-revision.v1',max=3_300_000;
 async function request(copy=false,payload){
- const res=await fetch(endpoint+(copy?'?copy=1':''),{method:payload?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:payload?{'content-type':'application/json'}:undefined,body:payload});
+ const res=await fetch(endpoint+(copy?'&copy=1':''),{method:payload?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:payload?{'content-type':'application/json'}:undefined,body:payload});
  let j;try{j=await res.json();}catch{throw Error('Private cloud storage is not reachable. Local work has not changed.');}
  if(!res.ok||!j.ok){const e=Error(j.error?.message||'Private cloud request failed.');e.http=res.status;throw e;}
  return j;

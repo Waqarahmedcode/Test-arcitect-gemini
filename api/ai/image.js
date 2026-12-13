@@ -3,7 +3,10 @@ import { assertBrowserOrigin, assertProvider, assertModel, input } from '../../l
 
 import { resolveSaved } from '../../lib/ai-owner-vault.js';
 import { settingsGet, settingsPost } from '../../lib/ai-settings.js';
-export function GET(request) { return settingsGet(request); }
+import { makeWorkspaceApi } from '../../lib/private-workspace.js';
+const handlePrivateWorkspace=makeWorkspaceApi();
+const isWorkspace=req=>new URL(req.url).searchParams.get('workspace')==='1';
+export function GET(request) { return isWorkspace(request)?handlePrivateWorkspace(request):settingsGet(request); }
 const topics={general:'general audience',it:'software and IT teams',engineering:'engineers',healthcare:'healthcare workers',students:'students',workplace:'workplace teams',gym:'gym and fitness',wellness:'health and wellbeing without medical claims',lifestyle:'everyday lifestyle'};
 async function quoteIdeas(request,data){
   const provider=assertProvider(data.provider),saved=await resolveSaved(request,provider);
@@ -117,6 +120,7 @@ async function websiteIdeas(request,data){
  return json({ok:true,model,concepts:out.map((x,i)=>({family:x.family,motif:x.motif,style:x.style,sections:sections?x.sections:sectionChoices[i],products:products?x.products:productChoices[i],name:cleanLabel(x.name,50),reason:cleanLabel(x.reason,170)}))});
 }
 export async function POST(request) {
+  if(isWorkspace(request))return handlePrivateWorkspace(request);
   try {
     assertBrowserOrigin(request);
     const data=await input(request, 20000);
