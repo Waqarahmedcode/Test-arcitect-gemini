@@ -37,6 +37,13 @@
   services:'Professional services concept: use an industry-relevant detail or a restrained composition of tools, without claiming to depict a team, office or client.',
   creative:'Creative portfolio concept: use a simple, original arrangement of materials and let the supplied work remain the focus. Never imitate unprovided artwork or add signatures.'
  };
+ const STARTER_BRIEFS={
+  freelancer:'Editorial freelancer cover: use a warm, restrained surface beside an uploaded portrait or representative work. Keep calm crop space and avoid inventing a person or client.',
+  'real-estate':'Architecture as a visual concept: neutral massing and materials only. No visual or caption should claim a real property, address, agency or listing.',
+  restaurant:'Editorial food photography: one plate on a believable tabletop, natural warm directional light and recognizable textures. Avoid brand marks and do not invent a dish offered by the business.',
+  skincare:'Skincare still life: gentle side light, unbranded containers, clean accurate highlights and ample negative space. Use a real supplied product for accuracy and avoid medical claims.',
+  furniture:'Furniture editorial: show one piece at a consistent scale against ivory or muted neutrals; use believable material grain, proportions and contact shadows. Do not invent an in-stock item.'
+ };
  function brief(c={},purpose='creative',treatment='editorial',slot={}){
   const brand=content(c.brand)||'the supplied brand',name=content(slot.name||c.headline)||'the subject',market=c.siteMarket,platform=c.socialPlatform,portfolio=c.sitePortfolio;
   const line=themes[treatment]||themes.editorial;
@@ -50,7 +57,7 @@
    logo:'Optional raster artwork layer beside a vector logo, not the vector mark. Create one original simple accent or symbol. Do not include text or recreate a trademark. Keep the native lettering and shape layers separate.',
    creative:'Artwork for a digital product. Make one commercially presentable visual with a distinctive subject, tidy negative space and no invented claims.'
   };
-  return [byPurpose[purpose]||byPurpose.creative,'Brand or owner: '+brand+'. Subject: '+name+'.',line,purpose==='hero'&&Object.hasOwn(NICHE_NOTES,c.siteVisualNiche)?NICHE_NOTES[c.siteVisualNiche]:'',['hero','about','product','work'].includes(purpose)?designDirection(c)?.brief:'',['hero','about','product','work'].includes(purpose)?CARD_FINISHES[siteCardFinish(c)]?.brief:'','Use these brand colours as accents: '+palette(c)+'.',purpose==='hero'?'Create one wide landscape image, preferably 16:9, with a crop-safe focal point. Reserve a quiet left or lower area for separate editable headlines and buttons. Do not render any text.':'Keep the subject away from the outer 10% so it can be cropped and adapted.', 'No watermarks, native type, invented endorsements or logos. Keep all UI text and vector elements separate.',content(slot.description||c.customVisualInstruction)].filter(Boolean).join(' ');
+  return [byPurpose[purpose]||byPurpose.creative,'Brand or owner: '+brand+'. Subject: '+name+'.',line,purpose==='hero'&&Object.hasOwn(STARTER_BRIEFS,c.siteStarter)?STARTER_BRIEFS[c.siteStarter]:purpose==='hero'&&Object.hasOwn(NICHE_NOTES,c.siteVisualNiche)?NICHE_NOTES[c.siteVisualNiche]:'',['hero','about','product','work'].includes(purpose)?designDirection(c)?.brief:'',['hero','about','product','work'].includes(purpose)?CARD_FINISHES[siteCardFinish(c)]?.brief:'','Use these brand colours as accents: '+palette(c)+'.',purpose==='hero'?'Create one wide landscape image, preferably 16:9, with a crop-safe focal point. Reserve a quiet left or lower area for separate editable headlines and buttons. Do not render any text.':'Keep the subject away from the outer 10% so it can be cropped and adapted.', 'No watermarks, native type, invented endorsements or logos. Keep all UI text and vector elements separate.',content(slot.description||c.customVisualInstruction)].filter(Boolean).join(' ');
  }
  S.siteCardFinish=siteCardFinish;
  S.SITE_CARD_FINISHES=CARD_FINISHES;
