@@ -30,13 +30,19 @@ function providerRefusal(status,subject){
   const code=Number.isInteger(status)&&status>=400&&status<=599?status:null;
   const note={
     400:'The selected model did not accept the request. Check model compatibility or simplify the prompt.',
-    401:'The provider did not accept the key. Check the saved key in Integrations.',
+    401:'The provider did not accept the key. Check the saved key in Creative APIs.',
+    402:'The provider reported a payment or credit requirement. Your billing settings have not been changed.',
     403:'Access was denied. Check the key’s project and model permissions.',
     404:'This model or endpoint was not available. Check your saved model.',
     422:'The selected model could not use these inputs. Simplify the prompt or check model compatibility.',
     429:'The provider rate-limited the request or the project has reached a quota. Check provider limits or billing.',
   }[code]||(code&&code>=500?'The provider reported a temporary service error.':'Check the selected model and provider settings.');
   return new HttpError(502,'ai_failed',subject+' failed'+(code?' (provider HTTP '+code+')':'')+'. '+note+' Nothing was retried.');
+}
+function imageFailure(provider,model,stage,status,message){
+  const reference=crypto.randomUUID().slice(0,8);
+  console.warn(JSON.stringify({component:'signaldesk-image',reference,provider,model,stage,status}));
+  return new HttpError(502,stage,message+' Nothing was retried. Reference: '+reference+'.');
 }
 const conceptLayouts=['split-studio','stacked-cover','typographic-frame','spotlight','feature-tiles','asymmetric-card'];
 const conceptStyles=['Editorial','Minimal','Bold','Soft studio'];
@@ -141,6 +147,7 @@ export async function POST(request) {
     const transparent=data.transparent!==false;
     const signal=AbortSignal.timeout(120000);
     let res;
+    try {
     if (provider==='openai') {
       res=await fetch('https://api.openai.com/v1/images/generations',{
         method:'POST',headers:{authorization:'Bearer '+saved.key,'content-type':'application/json'},signal,redirect:'error',
@@ -153,13 +160,21 @@ export async function POST(request) {
           generationConfig:{responseModalities:['IMAGE'],candidateCount:1}}),
       });
     }
-    if (!res.ok) throw providerRefusal(res.status,'Image request');
+    } catch(err) {
+      const timedOut=signal.aborted||err?.name==='TimeoutError'||err?.name==='AbortError';
+      const msg=timedOut?'The app stopped waiting for the image provider. It could not confirm whether the provider accepted the request.':'Signal Desk did not receive a response from the image provider.';
+      throw imageFailure(provider,model,timedOut?'provider_timeout':'provider_unreachable',null,msg);
+    }
+    if (!res.ok) {
+      const error=providerRefusal(res.status,'Image request');
+      throw imageFailure(provider,model,'provider_rejected',res.status,error.message.replace(/ Nothing was retried\.$/,''));
+    }
     const body=await res.json().catch(()=>({}));
     const part=body.candidates?.[0]?.content?.parts?.find(p=>p.inlineData?.data);
     const b64=provider==='openai'?body.data?.[0]?.b64_json:part?.inlineData?.data;
     const mime=provider==='openai'?'image/png':part?.inlineData?.mimeType;
     if (!b64 || typeof b64!=='string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64) || !['image/png','image/jpeg','image/webp'].includes(mime)) {
-      throw new HttpError(502,'ai_failed','No supported image was returned. Nothing was retried.');
+      throw imageFailure(provider,model,'no_image',res.status,'The provider responded but did not return a supported image.');
     }
     return json({ok:true,provider,model,image:`data:${mime};base64,${b64}`,needsCutout:provider==='gemini'&&transparent});
   } catch(err) {
